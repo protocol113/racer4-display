@@ -1,3 +1,4 @@
+#include "music.h"
 #pragma once
 #include <WiFiUdp.h>
 
@@ -7,7 +8,11 @@ constexpr unsigned mem=0x20013d00,hook=0x20001a50;
 volatile uint32_t stamp=0;
 uint32_t key[4],seq=0,received=0,shown=0,errors=0;
 volatile bool running=false;
-bool nativeMix=false;
+bool nativeMix=false,zoneSupport=false;
+bool zoneFrame(const uint32_t *data){
+ const uint8_t *p=(const uint8_t*)data;
+ return p[1]==0xa7&&p[4]==0x3d&&p[42]==0x59&&p[45]==0xe2&&(p[83]==0x4c||p[83]==0x4d);
+}
 bool waiting=false;uint32_t waitSince=0;
 uint32_t wall=0,wallMax=0,wallSum=0,wallN=0,wallLate=0,wallHist[201]={};
 uint32_t fades=0,blended=0,blank=0;
@@ -32,6 +37,7 @@ bool begin(){
  j3::Session s;
  if(!s.attach()||!match(hook,0x5d91)||!match(0x12498,0x20014000)||!match(0x17bfc,0x20014000)||!match(0x66fc,0x52adb)||!match(0x52ad8,0xe92d4770)||!match(0x5b64,0xba7ef04a))return false;
  nativeMix=match(0x20013f30,0x58464d32);
+ zoneSupport=nativeMix&&match(0x544b0,0x55001);
  uint32_t zero[2]={};
  if(!nativeMix||!j3::write(mem,zero,2))return false;
  if(!udp.begin(42147))return false;
@@ -40,6 +46,7 @@ bool begin(){
  return true;
 }
 void stop(){
+ music::arm(false);
  if(!running)return;
  waiting=false;running=false;udp.stop();due=millis()+dwell*1000;
  j3::Session s;uint32_t z=0;
@@ -66,12 +73,17 @@ void submit(const uint32_t* data,uint32_t id){
     unsigned g=(((c&28)*a+(d&28)*(256-a)+512)>>8)&28;
     ((uint8_t*)blendFrame)[i]=rg|g;
    }
+   if(zoneSupport && zoneFrame(data)){
+    const unsigned tags[]={1,4,42,45,83};
+    for(unsigned k:tags)((uint8_t*)blendFrame)[k]=((const uint8_t*)data)[k];
+   }
    data=blendFrame;blended++;
    bool lit=false;for(int i=0;i<533;i++)lit|=((uint8_t*)data)[i]!=0;
    if(!lit)blank++;
   }
  }
  probe::burst=true;
+ data=music::apply(data);
  bool written=j3::write(mem+8,data,134);
  if(!written||!j3::write(mem,&id,1)){errors++;return;}
  memcpy(lastFrame,data,536);haveFrame=true;
@@ -84,6 +96,16 @@ struct Packet {uint32_t id,pixels[134];};
 Packet queue4[8];
 uint32_t cursor=0,highest=0,deadline=0,packets=0,played=0,late=0,missed=0,held=0;
 bool drained=false;
+IPAddress peer;
+uint16_t peerPort=0;
+void feedback(){
+ if(!music::armed||!peerPort)return;
+ // Session-scoped timing and envelope only. No samples or session key.
+ uint32_t m[]={0x314d3452,seq,millis(),music::onsets,music::lastHit,
+    uint32_t(music::level*16),uint32_t(music::body*16),uint32_t(music::air*16),
+    uint32_t(music::envelope*1024),music::errors,shown,uint32_t(music::mid*16)};
+ if(udp.beginPacket(peer,peerPort)){udp.write((uint8_t*)m,sizeof m);udp.write(music::spectrum,sizeof music::spectrum);udp.endPacket();}
+}
 void listen(){
  memset(queue4,0,sizeof queue4);
  cursor=highest=deadline=packets=played=late=missed=held=0;drained=false;
@@ -95,6 +117,7 @@ bool tick(){
   int n=udp.parsePacket();if(!n)break;
   uint32_t buf[139]={};
   if(udp.read((uint8_t*)buf,sizeof buf)!=553||n!=553||memcmp(buf,key,16)||!buf[4])continue;
+  peer=udp.remoteIP();peerPort=udp.remotePort();
   uint32_t id=buf[4];
   if(!cursor){cursor=id;deadline=millis()+125;}
   if(int32_t(id-cursor)<0){late++;continue;}
@@ -114,11 +137,12 @@ bool tick(){
  else played++;
  auto &slot=queue4[cursor%8];
  submit(slot.id==cursor?slot.pixels:lastFrame,++received);
+ feedback();
  cursor++;deadline+=50;
  if(int32_t(now-deadline)>-32)deadline=now+45;
  return true;
 }
 String status(){
- return String("{\"live\":")+(running?"true":"false")+",\"received\":"+received+",\"sent\":"+seq+",\"shown\":"+shown+",\"errors\":"+errors+",\"fades\":"+fades+",\"blended\":"+blended+",\"blankBlendFrames\":"+blank+",\"acks\":"+ackCount+",\"skips\":"+skipped+metrics()+",\"packets\":"+packets+",\"played\":"+played+",\"late\":"+late+",\"missed\":"+missed+",\"held\":"+held+"}";
+ return String("{\"live\":")+(running?"true":"false")+",\"received\":"+received+",\"sent\":"+seq+",\"shown\":"+shown+",\"errors\":"+errors+",\"fades\":"+fades+",\"blended\":"+blended+",\"blankBlendFrames\":"+blank+",\"acks\":"+ackCount+",\"skips\":"+skipped+metrics()+",\"packets\":"+packets+",\"played\":"+played+",\"late\":"+late+",\"missed\":"+missed+",\"held\":"+held+music::status()+",\"armZones\":"+(zoneSupport?"true":"false")+"}";
 }
 }

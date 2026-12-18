@@ -12,7 +12,22 @@ The assistant interprets ordinary language. The local **racer4** MCP server prov
 
 ## Connect another agent
 
-Run npm ci from this checkout. Configure a local stdio MCP server called racer4 with your absolute Node executable, followed by the absolute path to agent/start.js and the argument mcp. The working directory is immaterial. The MCP process needs access to this checkout and localhost. Do not expose it as a public server. The paired private helper and 1.8.0 firmware are required for hardware playback. This does not provision a new ESP32.
+Run npm ci from this checkout. Configure a local stdio MCP server called racer4 with your absolute Node executable, followed by the absolute path to agent/start.js and the argument mcp. The working directory is immaterial. The MCP process needs access to this checkout and localhost. Do not expose it as a public server. Use the paired Studio helper and matching 1.11.0 firmware for hardware playback. For an MCP client that accepts JSON, replace both paths below with absolute paths on your computer.
+
+```json
+{
+  "mcpServers": {
+    "racer4": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/Racer4-Studio/agent/start.js", "mcp"]
+    }
+  }
+}
+```
+
+Restart the client. Ask it to read `catalog` and list the Room and Wall zones. Then try “Make a blue breathing layer on Room arms and a steady red layer on Wall arms. Inspect the draft before playing it.” The four individual targets are Room left, Room right, Wall left and Wall right. Use the Race layout. See [the output map](ARM-MAPPING.md).
+
+For the music workflow, use `music_guide` or the `score_the_room` prompt. Use `song_analyze` for a local recording, `song_score` to save cues and `music_start` to play a revision. `music_listen` uses the board microphone to match selected recordings. Stop with `music_stop`. Ask before enabling listening or playing audio.
 
 For agents with only a shell, run these commands from the checkout.
 
@@ -52,3 +67,7 @@ function pixel(x,y,t,c) {
 Pass params containing tint and width, for example {"tint":[255,120,40],"width":0.18}. Helpers include sin and cos in turns, TAU, clamp, mix, blend, hsv, noise and pulse. Math.random uses a seed. QuickJS has a three-second execution budget and 32 MiB heap. Scripts have no host bindings, filesystem, network, or controller API. The resulting pixels remain editable on the phone. Studio projects are limited to 24 layers and approximately 5 MB. Shorten dense scripts if needed.
 
 Run node --test tests/agent.test.js to exercise MCP with a temporary library and no hardware.
+
+## Music and MIDI
+
+See [the music prompting guide](MUSIC.md) for microphone-only shows, MIDI clips and the score_the_room MCP prompt.

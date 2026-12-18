@@ -1,4 +1,4 @@
-import { validate, packLoop } from "./project.js";
+import { validate, packLoop, packFrame } from "./project.js";
 import {
   paintAt,
   layer,
@@ -259,10 +259,7 @@ function underside(svg) {
 `,
   );
   svg.removeAttribute("aria-labelledby");
-  svg.setAttribute(
-    "aria-label",
-    "Underside • shared arm LEDs, estimated orientation",
-  );
+  svg.setAttribute("aria-label", "Wall side • paired left and right arms");
 }
 let revision = 0,
   reverse = false;
@@ -310,7 +307,7 @@ async function model() {
   if (token !== revision) return;
   reverse = back;
   host.replaceChildren(document.importNode(art, true));
-  host.title = back ? "Shared arm samples • estimated underside layout" : "";
+  host.title = back ? "Wall-facing LEDs • each side drives two arms" : "";
   stage = [];
   const dots = host.querySelectorAll("#pixels circle");
   dots.forEach((el, i) => {
@@ -330,7 +327,7 @@ async function model() {
   for (const [el, x, y] of stage) el.dataset.pixel = x + 42 * y;
   dirty = true;
   if (spin) {
-    display(render(p, t));
+    display(render(p, t, reverse));
     await whirl(true);
   }
 }
@@ -356,14 +353,16 @@ function display(data) {
     ctx.fillRect((i % 42) * 10, Math.floor(i / 42) * 10, 9, 9);
   }
 }
-let livePixels;
+let livePixels, liveTime;
 function tick(now) {
   if (!document.hidden && playing && !$("modal").open)
     t = (t + Math.min(120, now - (soloTime || now)) / 1000 / p.seconds) % 1;
   soloTime = now;
   const f = Math.floor(t * count() + 1e-8);
   if (dirty || f !== lastFrame) {
-    display((livePixels = render(p, f / count())));
+    liveTime = f / count();
+    livePixels = render(p, liveTime);
+    display(reverse ? render(p, liveTime, true) : livePixels);
     dirty = false;
     lastFrame = f;
     $("clock").textContent =
@@ -1094,7 +1093,7 @@ on("files", () => {
 });
 on("help", () =>
   open(
-    "<h2>Motion Studio</h2><p>Click an effect to stack it above the existing layers. Scenes replace the stack. Media adds GIFs, scrolling text, painting or an audio envelope.</p><p>Drag clip edges to trim. Drag the middle to move. Click the ruler to scrub. Set a diamond beside a slider, move to another time and adjust the slider for a second key. Click a key in the inspector to jump there.</p><p>Paint on the drone or the map. Columns 0–38 feed the spine, 39 and 40 drive paired arms, and 41 stays black. Race mode samples 25 spine rows. Arm orientation is an estimate.</p><p>Space plays or pauses. Arrow keys step. ⌘/Ctrl Z undoes, Shift Z with the same modifier redoes, and ⌘/Ctrl S saves. Drop a GIF, audio clip or project onto the stage.</p>",
+    "<h2>Motion Studio</h2><p>Click an effect to stack it above the existing layers. Scenes replace the stack. Media adds GIFs, scrolling text, painting or an audio envelope.</p><p>Drag clip edges to trim. Drag the middle to move. Click the ruler to scrub. Set a diamond beside a slider, move to another time and adjust the slider for a second key. Click a key in the inspector to jump there.</p><p>Paint on the drone or the map. Columns 0–38 feed the spine, 39 and 40 drive paired arms, and 41 stays black. Race mode samples 25 spine rows. Choose Room or Wall zones for independent lighting on the Race layout. Each side drives two arms.</p><p>Space plays or pauses. Arrow keys step. ⌘/Ctrl Z undoes, Shift Z with the same modifier redoes, and ⌘/Ctrl S saves. Drop a GIF, audio clip or project onto the stage.</p>",
   ),
 );
 let cached;
@@ -1274,14 +1273,7 @@ if (
     if (frameBusy || !session || !livePixels) return;
     frameBusy = true;
     try {
-      const frame = new Uint8Array(533);
-      for (let i = 0; i < 533; i++) {
-        const j = 4 * (i + Math.floor(i / 41));
-        frame[i] =
-          (livePixels[j] & 224) |
-          ((livePixels[j + 1] >> 3) & 28) |
-          (livePixels[j + 2] >> 6);
-      }
+      const frame = packFrame(p, liveTime, livePixels);
       const r = await fetch("/drone/frame", {
         method: "POST",
         body: frame,

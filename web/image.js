@@ -17,7 +17,9 @@ const profiles = {
     "Stock v22",
   "0f2e22c71388a46040baf2cfd670399122dca98d7e8da613066367bd7dcf10a4":
     "Display 0.1",
-  "3b87dee6868a3b08659c60554c2e67f3faa050b303128b678b21f9034ef9fcdb": "Display",
+  "3b87dee6868a3b08659c60554c2e67f3faa050b303128b678b21f9034ef9fcdb":
+    "Display paired",
+  f445f6fc971c62d1a7afa62d0d69fd4bf092fc013002cb1790f7779475fddd23: "Display",
   "3cd29b0e6ee2bfd167bede47c112768a9bfe16cf4254b33a71771f2e73afed7e":
     "Autoplay",
 };
@@ -52,7 +54,7 @@ export async function prepare(old, base, delta) {
   for (const [offset, bytes] of delta) out.set(bytes, offset);
   check(
     (await hash(out)) ===
-      "2f5b08deec025497ac12ffd9bd6c4567f5d3097cf964041d9bb35ab219fa2fbb",
+      "39ee5155e512a02154b5b870035534f2b8e25c1d2a199396599cb407587f70da",
     "Companion verification failed.",
   );
   if (type === "Stock v23") {
@@ -133,7 +135,9 @@ export async function restorePlan(display, current, stock) {
     "Select the original stock v22 or v23 backup.",
   );
   check(
-    ["Display", "Display 0.1"].includes(await identify(display.before)),
+    ["Display", "Display paired", "Display 0.1"].includes(
+      await identify(display.before),
+    ),
     "Select the Display snapshot saved immediately before this restore.",
   );
   check(

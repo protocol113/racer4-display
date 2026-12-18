@@ -17,13 +17,33 @@ test("MCP discovery, scripted animation, linked revision edits, inspection, roll
   );
   try {
     const tools = await client.listTools();
-    assert.ok(tools.tools.length >= 16);
+    const names = new Set(tools.tools.map((t) => t.name));
+    for (const tool of [
+      "song_import",
+      "song_analyze",
+      "song_score",
+      "music_midi",
+      "music_arrange",
+      "music_listen",
+      "music_start",
+      "music_stop",
+      "music_status",
+      "preview",
+      "deploy",
+      "script",
+    ])
+      assert.ok(names.has(tool), tool);
+    const prompts = await client.listPrompts();
+    assert.ok(prompts.prompts.some((p) => p.name === "score_the_room"));
     const run = async (name, args = {}) => {
       const r = await client.callTool({ name, arguments: args });
       if (r.isError) throw Error(r.content[0].text);
       if (name === "inspect") assert.equal(r.content[1].type, "image");
       return JSON.parse(r.content[0].text);
     };
+    const catalog = await run("catalog");
+    for (const zone of ["Room left", "Room right", "Wall left", "Wall right"])
+      assert.ok(catalog.zones.includes(zone));
     const id = "tidal-crossing";
     const result = await demo(run);
     assert.equal(result.frames, 100);

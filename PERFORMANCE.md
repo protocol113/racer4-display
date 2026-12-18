@@ -39,3 +39,9 @@ The C3 continues sending Studio frames while the LEDC reads the incoming GIF. Th
 | GIF → live preview → GIF | Both fades completed without blank output. 240 of 240 packets played at 20 Hz, maximum bridge interval 52 ms, no late or missing packets |
 
 The LEDC uses the 120 MHz cycle counter after strip output. GIF blend intervals reached 66.01 ms. The time between the previous GIF output and first Studio output reached 255.88 ms on a long-held source frame. This includes time before the switch request. The 38–55 ms acknowledgment timings exclude network and browser latency. A fully black source can still be black during ordinary playback. These tests cover playback changes, not writing the GIF archive or powering off.
+
+## 1.11.0 four-zone prototype
+
+The 225-second recorded show acknowledged 4,503 of 4,503 frames. The C3 reported zero missed, late or skipped frames, a 50 ms 95th percentile interval, a 55 ms maximum and no flash writes during streaming. A second 30-second demonstration of independent room and wall lighting played 600 frames with no misses.
+
+The camera recorded the lights roughly 250 ms ahead of the Mac audio. The edited soundtrack compensates for that offset. Frame delivery measurements alone cannot verify audio sync. Adjust offsetMs for your own playback path. These are prototype results, not a qualification of the public installer.

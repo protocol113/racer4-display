@@ -115,7 +115,7 @@ function home() {
   screen(
     0,
     "Light up your Racer4.",
-    `<p>Installer 1.9.10 · Turn your Racer4 into a Wi-Fi wall display. Set up the lights here, then control them from your phone.</p>
+    `<p>Installer 1.11.0 · Turn your Racer4 into a Wi-Fi wall display. Set up the lights here, then control them from your phone.</p>
  <ul><li>Seeed XIAO ESP32-C3 and USB-C data cable</li><li>Racer4 V8 LED board and five-pin J3 cable</li><li>Desktop Chrome or Edge and 2.4 GHz Wi-Fi</li></ul>`,
   );
   button("Set up a new XIAO →", confirmFlash);
@@ -165,8 +165,11 @@ async function connect() {
         "This bridge needs display firmware.",
       );
       check(
-        info.version === manifest.version || info.version === "1.9.9-display",
-        "Use the matching 1.9.10 community bridge. Older partition layouts require a fresh XIAO setup with the drone disconnected.",
+        info.version === manifest.version ||
+          info.version === "1.10.3-display" ||
+          info.version === "1.9.10-display" ||
+          info.version === "1.9.9-display",
+        "Use the matching 1.11.0 community bridge. Older partition layouts require a fresh XIAO setup with the drone disconnected.",
       );
       host = info.host;
       usb = next;
@@ -541,7 +544,7 @@ function wifi() {
       report("Scan timed out. Enter a network name or retry.");
     } catch {
       report(
-        "Scan unavailable. Type the network name or update the XIAO to 1.9.10.",
+        "Scan unavailable. Type the network name or update the XIAO to 1.11.0.",
       );
     } finally {
       working = false;
@@ -591,7 +594,7 @@ function finish() {
         check(
           cert?.startsWith("-----BEGIN CERTIFICATE-----") &&
             /^[0-9a-f]{64}$/.test(token),
-          "Update your XIAO with the 1.9.10 installer first.",
+          "Update your XIAO with the 1.11.0 installer first.",
         );
         const link = document.createElement("a");
         link.download = "studio.r4pair";

@@ -1,16 +1,36 @@
 # Racer4 Display
 
-**1.9.10 hardware test build · [Open the installer and try the demo](https://protocol113.github.io/racer4-display/) · [Read the illustrated conversion guide](INSTALL.md) · [Open Motion Studio](https://protocol113.github.io/racer4-display/studio.html)**
+[![Watch the 56-second Racer4 Display demo. Ask your AI agent to light up a Racer4.](guide/promo.jpg)](https://protocol113.github.io/racer4-display/watch.html)
 
-Turn a compatible DRL Racer4 into a stationary Wi-Fi light display. Design animations, upload GIFs, set brightness and automate playback. The XIAO ESP32-C3 talks directly to the original LED controller. No flight controller firmware changes are needed.
+**[▶ Watch the MCP demo · 56 seconds](https://protocol113.github.io/racer4-display/watch.html)** · [1080p MP4](https://github.com/protocol113/racer4-display/releases/download/v1.11.0-rc1/Racer4-MCP-Promo.mp4) · [Try Motion Studio](https://protocol113.github.io/racer4-display/studio.html) · [Open the installer](https://protocol113.github.io/racer4-display/)
 
-![Racer4 flight view](web/assets/Racer4.svg)
+Turn a DRL Racer4 into a Wi-Fi wall display. A Seeed XIAO ESP32-C3 connects to the original LED controller over J3. The flight controller can stay disconnected.
 
-**New here?** Start with the browser demo. The original prototype works on one drone. The community installer and its recovery path still need independent testing on spare hardware. Do not use a one-of-a-kind controller for first testing. [Test checklist](TESTING.md) · [Animation guide](STUDIO.md)
+## Direct the lights with an AI agent
 
-## What ships in 1.9.10
+> Send a cyan comet down the spine. Ripple violet light out to the motors. Show me a preview.
+>
+> Twice as fast. Change the arms to orange and pulse white when the comet reaches the nose.
 
-The browser installer builds the LEDC image on your computer. The controller blends legacy GIFs, saved Studio loops and live preview in both directions. The XIAO stores one Studio loop in alternating flash banks and sends live preview frames through RAM. The local helper provides [Wi-Fi editing](STUDIO.md), [agent scripting](AGENT.md) and playback statistics. See [prototype measurements](PERFORMANCE.md) and the [release checklist](RELEASE.md).
+Connect an assistant through the local **Model Context Protocol (MCP)** server. It can write animations, inspect frames, revise individual layers, run a timed preview and save a chosen revision. You can reopen the same project in Studio.
+
+1. **Explore without hardware.** [Open Studio](https://protocol113.github.io/racer4-display/studio.html) to design a loop, or [try the installer demo](https://protocol113.github.io/racer4-display/) to see the conversion steps.
+2. **Convert a compatible drone.** Follow the [illustrated installation and backup guide](INSTALL.md). Existing owners should [check the upgrade path](INSTALL.md#upgrading-to-1110) first.
+3. **Control it locally.** [Get Studio and the MCP server](https://github.com/protocol113/racer4-display/releases/download/v1.11.0-rc1/Racer4-Studio-1.11.0-rc1.zip), [pair Studio](STUDIO.md#local-wi-fi-preview) and [connect your agent](AGENT.md#connect-another-agent). The local helper handles hardware access and music playback.
+
+## What you see in the demo
+
+| Time | Feature | Try it |
+| --- | --- | --- |
+| 0:05 | Agent-created effects and revisions | [Draft, inspect, preview and script](AGENT.md) |
+| 0:19 | Motion Studio | [Edit layers and keyframes, preview over Wi-Fi and save loops](STUDIO.md) |
+| 0:22 | Music choreography | [Score a recording, import MIDI or react to the microphone](MUSIC.md) |
+| 0:27 | Independent front and rear lighting | [Swap room and wall colors, then split left and right](ARM-MAPPING.md) |
+| 0:43 | A word breaks apart on the drop | [Time a spine sweep and arm echoes](MUSIC.md#scored-four-zone-shows) |
+
+The two arms on each side share a pattern on each surface. Use the Race layout for four-zone playback. Legacy GIFs use paired arms. The controller crossfades GIFs and saved Studio loops. A saved loop plays on its own. Full song scores and opt-in recognition of selected recordings need the local helper running.
+
+**[1.11.0 RC1 · experimental hardware release](https://github.com/protocol113/racer4-display/releases/tag/v1.11.0-rc1)** targets the 4 MB XIAO ESP32-C3 and a verified V8 A/B LED controller. The demo shows a working prototype. The public conversion and restore process still needs independent hardware validation. Start with a spare board. See [test coverage](TESTING.md), [measurements](PERFORMANCE.md) and [release notes](RELEASE.md).
 
 To undo a conversion, use [Restore Original Firmware](INSTALL.md#restore-original-firmware) with the original stock backup from that board. Restore has been tested in simulation only.
 
@@ -18,7 +38,7 @@ To undo a conversion, use [Restore Original Firmware](INSTALL.md#restore-origina
 
 Use desktop Chrome or Edge on a computer with USB. The installer should be served over HTTPS or loopback. Once the installer is running, owners need no compiler, Python, separate programmer or command line.
 
-1. Connect a dedicated 4 MB Seeed XIAO ESP32-C3 with a USB data cable. New setup erases that XIAO. Use **Already installed** for a matching 1.9.10 community bridge. See [upgrading](INSTALL.md#upgrading-to-1910) for earlier builds.
+1. Connect a dedicated 4 MB Seeed XIAO ESP32-C3 with a USB data cable. New setup erases that XIAO. Use **Already installed** for a matching 1.11.0 community bridge. See [upgrading](INSTALL.md#upgrading-to-1110) for earlier builds.
 2. Follow the wiring screen with all power removed. Use the V8 controller and A/B layout only. See [Bench wiring](BENCH.md).
 3. Select the bridge again. Save the controller backup and select the same file when prompted. Keep the filename intact. The file contains internal flash and the user row. External animation storage is separate.
 4. Review the proposed changes. Keep the tab open and both devices powered. The installer compares two reads, checks the target again, writes changed blocks and verifies the final image. It checks for a live display reply before offering Eclipse in a free slot.

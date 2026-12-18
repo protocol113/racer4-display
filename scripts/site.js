@@ -38,7 +38,7 @@ for (const [name, addr, size] of [
 }
 const app = await readFile(out + "firmware.bin");
 check(
-  app.includes("1.9.10-display") && app.length <= 0x1e0000,
+  app.includes("1.11.0-display") && app.length <= 0x1e0000,
   "Rebuild the public C3 firmware",
 );
 const base = await readFile(process.env.LEDC_BASE || "ledc/build/stock.bin"),
@@ -50,7 +50,7 @@ check(
 );
 check(
   (await hash(next)) ===
-    "2f5b08deec025497ac12ffd9bd6c4567f5d3097cf964041d9bb35ab219fa2fbb",
+    "39ee5155e512a02154b5b870035534f2b8e25c1d2a199396599cb407587f70da",
   "Check ARM compiler and companion sources",
 );
 let delta = [];
@@ -66,7 +66,7 @@ for (let i = 0; i < base.length;) {
 await writeFile(
   out + "manifest.json",
   JSON.stringify({
-    version: "1.9.10-display",
+    version: "1.11.0-display",
     companion: await hash(next),
     files,
     delta,

@@ -72,11 +72,15 @@ export const tools = {};
 function tool(key, description, schema, run, kind = "read") {
   tools[key] = { description, schema: z.strictObject(schema), run, kind };
 }
+import { registerMusic } from "./music.js";
+registerMusic(tool, name);
 tool(
   "catalog",
   "Start here. Get effects, controls, map, scripting guide and limits.",
   {},
   async () => ({
+    music:
+      "Use music_guide, song_import, song_analyze, song_score, music_midi, music_arrange, music_score, inspect, music_play, music_start, music_listen, music_status, music_stop.",
     effects,
     palettes,
     zones,

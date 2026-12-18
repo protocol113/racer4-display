@@ -1,6 +1,6 @@
 # Tester build verification
 
-The public 1.9.10-display build uses the same LEDC application bytes as the paired prototype. Its C3 image differs to support per-owner credentials and a separate loop partition. The 1.9.9 public browser installer flashed a real spare 4 MB XIAO ESP32-C3. USB identity, TLS self-test, pairing export and a Wi-Fi join were observed. The spare also accepted the 1.9.10 application via USB, retained its pairing identity, passed the TLS self-test and returned nearby SSIDs. The public LEDC programming and interrupted-write tests still use simulated hardware. [Hardware playback measurements](PERFORMANCE.md) are from the existing prototype.
+The public 1.11.0-display build uses the same LEDC application bytes as the paired prototype. Its C3 image differs to support per-owner credentials and a separate loop partition. The 1.9.9 public browser installer flashed a real spare 4 MB XIAO ESP32-C3. USB identity, TLS self-test, pairing export and a Wi-Fi join were observed. The spare also accepted the 1.9.10 application via USB, retained its pairing identity, passed the TLS self-test and returned nearby SSIDs. The public LEDC programming and interrupted-write tests still use simulated hardware. [Hardware playback measurements](PERFORMANCE.md) are from the existing prototype.
 
 ## Stock restore tests
 
@@ -14,7 +14,7 @@ Run `node tests/restore.js` with the built local installer served at http://127.
 - Checked large firmware checksums, USB frame splitting and CRC, two independent TLS key pairs and the identity page offset in the generated partition table.
 - Ran Chrome installer tests at 390 and 1280 pixels, a simulated serial Wi-Fi join and PIN exchange, and mocked portal controls at 390 and 1024 pixels.
 
-For optional full tests set ORIGINAL to a raw, verified v23 main-flash read, EXPECTED to a known-good companion image and LEDC_BASE to the stock v22 base. Use absolute paths outside Git. Run scripts/check-local.sh. Without these inputs some tests skip. The build always checks the identity, loop and core dump offsets and sizes. With LEDC_BASE and built artifacts, the tests also check the browser flash plan, corrupted downloads, simulated erase and page writes, lock rejection and recovery after interruption. Use EXPECTED from a previously verified 1.9.9 conversion of the same board.
+For optional full tests set ORIGINAL to a raw, verified v23 main-flash read, EXPECTED to a known-good companion image and LEDC_BASE to the stock v22 base. Use absolute paths outside Git. Run scripts/check-local.sh. Without these inputs some tests skip. The build always checks the identity, loop and core dump offsets and sizes. With LEDC_BASE and built artifacts, the tests also check the browser flash plan, corrupted downloads, simulated erase and page writes, lock rejection and recovery after interruption. Use EXPECTED from a previously verified four-zone 1.11.0 conversion of the same board.
 
 ## Required before recommending hardware installs
 
@@ -33,3 +33,7 @@ For optional full tests set ORIGINAL to a raw, verified v23 main-flash read, EXP
 5. In Settings, check that an expired PIN fails and a fresh one pairs. Report problems with browser and OS version, a redacted error and step number.
 
 The community image uses paired arm channels. The experimental split-arm and crossfade builds are excluded. Physical LED order within a group remains unknown.
+
+## 1.11.0 RC1 checks
+
+The release checks include upgrading the previous paired mixer while retaining brightness, reconstructing the companion from the public delta, checking the build manifest, validating MCP music tool discovery, rendering different front and rear patterns, and switching Studio views in desktop and mobile Chrome. In the unpaired browser suite the helper returns HTTP 503 for device status. No physical device is required. The release packages exclude personal scores, test recordings and owner credentials.

@@ -10,7 +10,7 @@ const skip = !basePath;
 
 test("installer artifacts and memory-port recovery", { skip }, async () => {
   const manifest = JSON.parse(await readFile("web/build/manifest.json"));
-  assert.equal(manifest.version, "1.9.10-display");
+  assert.equal(manifest.version, "1.11.0-display");
   assert.deepEqual(
     manifest.files.map((f) => f.address),
     [0, 32768, 57344, 65536],
@@ -35,6 +35,21 @@ test("installer artifacts and memory-port recovery", { skip }, async () => {
   assert.deepEqual(
     plan(old, await prepare(old, base, manifest.delta)),
     [0x54000, 0xc000, 0x6000, 0x4000],
+  );
+  const paired = base.slice();
+  for (const rec of records) {
+    if (rec.reason === "four-zone callback") break;
+    paired.set(Buffer.from(rec.after, "hex"), Number(rec.address));
+  }
+  assert.equal(await identify(paired), "Display paired");
+  paired[0x42000] = 73;
+  const upgraded = await prepare(paired, base, manifest.delta);
+  assert.equal(upgraded[0x42000], 73);
+  assert.deepEqual(plan(paired, upgraded), [0x54000]);
+  assert.equal(await identify(upgraded), "Display");
+  assert.equal(
+    JSON.parse(await readFile("ledc/build/manifest.json")).sha256,
+    manifest.companion,
   );
   for (const source of [
     old,

@@ -1,3 +1,4 @@
+import { mark, sample, rgbaIndex, index } from "./arm-zones.js";
 import { effects, zones, modes, props, frames, render } from "./engine.js";
 import { decode } from "./patterns.js";
 export function validate(o) {
@@ -70,12 +71,27 @@ export function packLoop(p) {
   v.setUint32(0, n, true);
   v.setUint32(4, Math.round(p.seconds * 1000), true);
   for (let t = 0; t < n; t++) {
-    const rgba = render(p, t / n);
-    for (let i = 0; i < 533; i++) {
-      const j = 4 * (i + Math.floor(i / 41));
-      out[8 + t * 533 + i] =
-        (rgba[j] & 224) | ((rgba[j + 1] >> 3) & 28) | (rgba[j + 2] >> 6);
-    }
+    out.set(packFrame(p, t / n), 8 + t * 533);
   }
   return out;
+}
+export function packFrame(p, t, room) {
+  const baked = p.music?.fourZone && p.music.song;
+  const rgba = baked ? render(p, t, false, true) : room || render(p, t);
+  const frame = new Uint8Array(533);
+  for (let i = 0; i < 533; i++) frame[i] = sample(rgba, rgbaIndex(i));
+  if (baked) mark(frame);
+  else if (p.layers.some((l) => zones.indexOf(l.zone) >= 9)) {
+    const wall = render(p, t, true);
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 26; i++) {
+        const y = Math.round(((25 - i) * 12) / 25);
+        frame[index(j, i)] = sample(
+          j < 2 ? wall : rgba,
+          4 * (42 * y + 40 - (j % 2)),
+        );
+      }
+    mark(frame);
+  }
+  return frame;
 }

@@ -25,9 +25,15 @@
 5. Find the small two-mount-hole LEDC seated on the PDB. One side has a square Atmel SAMD51 chip and a socket labeled USB. The other has a microSD socket, a small multi-contact board connector J2 and **J3 beside the card socket**. No card is needed. Leave the PDB and its lighting wiring in place. Remove unrelated modules only if they obstruct access, with their harnesses labeled.
 6. If J3 is accessible, leave the LEDC seated. Otherwise photograph the stack and spacer order, remove its retaining hardware and lift the board evenly at both ends, perpendicular to J2. Never pry against parts. Fit the J3 plug while unpowered, align J2 exactly over its mate, press evenly over the connector and reinstall the original spacers. Stop if it rocks or will not seat flush.
 
-## Upgrading to 1.9.10
+## Upgrading to 1.11.0
 
-Check the version in the bridge status at `http://YOUR-HOST/api/status`. For **1.9.10-display** or **1.9.9-display**, choose **Already installed**. The 1.9.9 bridge supports manual entry. To enable scanning, install the 1.9.10 application via the paired Settings page. The LEDC image is unchanged. Avoid repeating **Set up a new XIAO**, which erases the network and creates a new identity. For **0.1.0-display**, save any settings you need, disconnect the XIAO from J3 with power off, and perform a fresh XIAO installation. This erases its configuration, changes its hostname and invalidates previous pairings. OTA alone cannot create the new loop partition. Reconnect with the instructions below. The installer recognizes the earlier Display application and preserves its LEDC settings. Keep the original stock backup and the new pre-upgrade backup separately.
+Check the bridge version at `http://YOUR-HOST/api/status`. Keep the original stock backup and the new pre-upgrade backup separately.
+
+- **1.9.9, 1.9.10 or 1.10.3 public Display bridge** — Use the paired Settings page to install the [public C3 application](https://protocol113.github.io/racer4-display/build/firmware.bin) over Wi-Fi. Check for `1.11.0-display` after reboot. Keep the existing identity and pairing. Do not run new-board setup.
+- **1.11.0-display** — Choose **Already installed** in the [USB installer](https://protocol113.github.io/racer4-display/). Follow the bench wiring and backup steps below to update the LED controller too. The new companion adds the four-zone renderer. A C3 update alone leaves the older paired mapping in place.
+- **0.1.0-display** — Save settings first. With power off, disconnect the XIAO from J3 and perform a fresh XIAO installation. This replaces its identity and network settings. OTA cannot add the required loop partitions. Reconnect using the steps below and pair again.
+
+Install the [matching Studio package](https://github.com/protocol113/racer4-display/releases/download/v1.11.0-rc1/Racer4-Studio-1.11.0-rc1.zip) in a fresh directory. Copy your private pairing file and projects locally and restart the helper and MCP client.
 
 Do not install the public C3 application over a private prototype or use this version to resume a different installer version. For an interrupted write, use the exact installer that started it.
 
@@ -35,7 +41,7 @@ Do not install the public C3 application over a private prototype or use this ve
 
 1. Leave the XIAO disconnected from the drone. Press the antenna connector straight onto its socket. Open the [installer](https://protocol113.github.io/racer4-display/) in a normal Chrome or Edge window. Close serial monitors.
 2. Choose **Set up a new XIAO**, check the erase acknowledgment, choose **Choose XIAO and install** and select the Espressif USB device. If absent, use a known data cable. Hold BOOT, tap RESET, release BOOT and retry. Unplug other development boards if the port is ambiguous.
-3. Wait for the wiring screen. If using an already installed 1.9.10 community bridge, choose **Already installed** to preserve its keys and settings. Stop if your device has the older private prototype firmware. It has a different identity format.
+3. Wait for the wiring screen. If using an already installed 1.11.0 community bridge, choose **Already installed** to preserve its keys and settings. Stop if your device has the older private prototype firmware. It has a different identity format.
 4. Unplug USB and remove all drone power. Keep the installer open.
 
 ## 4. Solder the harness

@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 from link_check import check_sections
+from arm_live import build_arms
 import subprocess
 import struct
 import hashlib
@@ -248,6 +249,7 @@ for addr, name in [(0xd6b4, "readEnd"), (0x4a08, "clockMix"), (0x66d6, "initMix"
     op = 0xb800 if name == "mix" else 0xf800
     patch(addr, struct.pack("<HH", 0xf000 | (d >> 12), op | ((d >> 1) & 2047)), name)
 patch(0x66f4, struct.pack("<I", targets["dispose"] | 1), "dispose")
+arm_size = build_arms(out, SOURCE, OUTPUT, run, patch)
 assert out[:0x4000] == base[:0x4000]
 assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
 (OUTPUT / "LEDC_v22_candidate.bin").write_bytes(out)
@@ -257,7 +259,7 @@ assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
             "state": "OFFLINE_UNVALIDATED",
             "base_sha256": hashlib.sha256(base).hexdigest(),
             "sha256": hashlib.sha256(out).hexdigest(),
-            "code_bytes": len(code)+len(mix),
+            "code_bytes": len(code)+len(mix)+arm_size,
             "patches": patches,
         },
         indent=2,
@@ -265,6 +267,6 @@ assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
 )
 print(
     "Built LEDC v22",
-    len(code)+len(mix),
+    len(code)+len(mix)+arm_size,
     "bytes of compiled additions; original settings and bootloader preserved",
 )

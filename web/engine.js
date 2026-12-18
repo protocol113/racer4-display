@@ -1,3 +1,4 @@
+import { showSide } from "./arm-zones.js";
 import { GifWriter } from "./encoder.js";
 import { decode } from "./patterns.js";
 export const palettes = {
@@ -44,6 +45,12 @@ export const zones = [
   "Tail",
   "Spine edges",
   "Spine center",
+  "Room arms",
+  "Wall arms",
+  "Room right",
+  "Room left",
+  "Wall right",
+  "Wall left",
 ];
 export const modes = [
   "Normal",
@@ -221,7 +228,7 @@ export function paintAt(l, a) {
   }
   return drawing;
 }
-export function render(p, t) {
+export function render(p, t, wall = false, wire = false) {
   const out = new Uint8ClampedArray(42 * 13 * 4);
   for (let i = 3; i < out.length; i += 4) out[i] = 255;
   const solo = p.layers.some((l) => l.solo);
@@ -253,7 +260,14 @@ export function render(p, t) {
     let pulse = 0.5 + 0.5 * sin(time);
     if (l.audio) pulse = l.audio[Math.floor(frac(time) * l.audio.length)];
     for (const q of coords) {
-      if (!q.zones[zone]) continue;
+      if (zone >= 9) {
+        if (
+          !q.arm ||
+          wall !== (zone === 10 || zone >= 13) ||
+          (zone >= 11 && q.x !== (zone % 2 ? 40 : 39))
+        )
+          continue;
+      } else if (!q.zones[zone]) continue;
       const { x, y, u, idx } = q;
       let X = (l.mirror ? Math.abs(2 * u - 1) : u) - 0.5,
         Y = q.v - 0.5;
@@ -415,6 +429,7 @@ export function render(p, t) {
   if (p.level !== 100)
     for (let i = 0; i < out.length; i += 4)
       for (let k = 0; k < 3; k++) out[i + k] *= p.level / 100;
+  if (p.music?.fourZone && p.music.song && !wire) showSide(out, wall);
   return out;
 }
 // Median cut on the complete loop, with one global palette and no dithering.

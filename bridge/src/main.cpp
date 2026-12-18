@@ -14,7 +14,7 @@ extern "C" httpd_handle_t serve(esp_err_t (*)(httpd_req_t*),const char*,const ch
 #include "swd.h"
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
-#define VERSION "1.9.10-display"
+#define VERSION "1.11.0-display"
 Preferences prefs;
 SemaphoreHandle_t gate;
 esp_mqtt_client_handle_t mq=nullptr;
@@ -327,7 +327,9 @@ esp_err_t dispatch(Request*r,bool local=false){
  if(path=="/api/live"&&admin){
   uint8_t op;
   if(r->content_len!=1||!recvAll(r,&op,1))return send4(r,"Invalid","400 Bad Request");
+  if(op>2)return send4(r,"Invalid","400 Bad Request");
   if(!op){
+   music::arm(false);
    live::waiting=false;
    if(quick::paused){quick::run();}else if(!quick::playing)live::stop();
    return send4(r,live::status());
@@ -336,6 +338,7 @@ esp_err_t dispatch(Request*r,bool local=false){
    live::waiting=true;live::waitSince=millis();
    for(auto&k:live::key)k=esp_random();
   }else if(!live::begin())return send4(r,"Unavailable","409 Conflict");
+  music::arm(op==2);
   live::listen();
   char token[33];for(int i=0;i<16;i++)sprintf(token+2*i,"%02x",((uint8_t*)live::key)[i]);
   return send4(r,String("{\"key\":\"")+token+"\"}");
@@ -471,14 +474,14 @@ void loop(){
  Guard g;if(!g.ok)return;
  probe::expire();
  if(quick::playing&&live::waiting){
-  if(millis()-live::waitSince>3000)live::waiting=false;
+  if(millis()-live::waitSince>3000){live::waiting=false;music::arm(false);}
   else if(live::tick()){quick::playing=false;quick::paused=true;return;}
  }
  if(live::running&&!quick::playing){
   live::tick();
   if(live::drained){
    live::drained=false;
-   if(quick::paused)quick::run();else live::stop();
+   music::arm(false);if(quick::paused)quick::run();else live::stop();
   }
   return;
  }

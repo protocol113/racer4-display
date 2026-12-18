@@ -106,6 +106,22 @@ export async function drone(req, res) {
       req.headers.origin !== "http://" + req.headers.host)
   )
     return send(403, { error: "Local Studio only" });
+  if (req.url.startsWith("/drone/show/") && req.method === "POST") {
+    try {
+      let body = "";
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 512) throw Error("Oversized show command");
+      }
+      const { show } = await import("./music.js");
+      return send(
+        200,
+        await show(req.url.slice("/drone/show/".length), JSON.parse(body)),
+      );
+    } catch (e) {
+      return send(400, { error: e.message });
+    }
+  }
   if (req.url === "/drone/projects" || req.url.startsWith("/drone/projects/"))
     return exchange(req, res);
   if (!device) return send(503, { error: "No paired bridge configured" });
@@ -127,7 +143,7 @@ export async function drone(req, res) {
       packet.writeUInt32LE(++session.seq, 16);
       session.socket.send(packet, 42147, session.ip);
       session.last = Date.now();
-      return send(200, { seq: session.seq });
+      return send(200, { seq: session.seq, sound: session.sound });
     } catch (e) {
       return send(409, { error: e.message });
     }
@@ -166,7 +182,10 @@ export async function drone(req, res) {
       return send(200, Date.now() - checked < 8000 ? last : await status());
     if (req.url === "/drone/stats" && req.method === "GET")
       return send(200, await request("live"));
-    if (req.method === "POST" && req.url === "/drone/start") {
+    if (
+      req.method === "POST" &&
+      ["/drone/start", "/drone/music"].includes(req.url)
+    ) {
       if (stream) throw Error("Another preview is running");
       const s = await request("status");
       if (
@@ -177,7 +196,10 @@ export async function drone(req, res) {
         !s.extended
       )
         throw Error("Start a GIF and check firmware, power and brightness");
-      const r = await request("live", Buffer.from([1]));
+      const music = req.url === "/drone/music";
+      if (music && typeof (await request("live")).music !== "boolean")
+        throw Error("This bridge has no mic support");
+      const r = await request("live", Buffer.from([music ? 2 : 1]));
       if (!/^[a-f0-9]{32}$/.test(r.key)) throw Error("Invalid session");
       const socket = dgram.createSocket("udp4");
       const session = (stream = {
@@ -188,6 +210,36 @@ export async function drone(req, res) {
         seq: 0,
         last: Date.now(),
       });
+      if (music)
+        socket.on("message", (b, from) => {
+          if (
+            stream !== session ||
+            from.address !== session.ip ||
+            from.port !== 42147 ||
+            ![44, 48, 79].includes(b.length) ||
+            b.readUInt32LE() !== 0x314d3452
+          )
+            return;
+          const [, seq, ms, hits, last, rms, body, air, env, errors, shown] =
+            Array.from({ length: 11 }, (_, i) => b.readUInt32LE(i * 4));
+          if (seq <= (session.sound?.seq || 0) || rms > 65536 || env > 1024)
+            return;
+          session.sound = {
+            arrived: Date.now(),
+            seq,
+            ms,
+            hits,
+            age: (ms - last) >>> 0,
+            rms: rms / 16,
+            body: body / 16,
+            spectrum: b.length === 79 ? Array.from(b.subarray(48)) : undefined,
+            mid: b.length >= 48 ? b.readUInt32LE(44) / 16 : undefined,
+            air: air / 16,
+            env: env / 1024,
+            errors,
+            shown,
+          };
+        });
       socket.on("error", () => {
         if (stream === session) stream = null;
         socket.close();

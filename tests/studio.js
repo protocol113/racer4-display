@@ -38,6 +38,11 @@ try {
     );
     await p.click("#play");
     await p.click('button:has-text("Ripple")');
+    await p.selectOption("#zone", "Wall left");
+    await p.selectOption("#view", { index: 2 });
+    await p.waitForSelector('#art[title*="Wall-facing"]');
+    await p.selectOption("#view", { index: 0 });
+    await p.waitForSelector('#art[title=""]');
     await p.selectOption("#zone", "Arms");
     await p.click('[aria-label="Keyframe opacity"]');
     await p.click("#step");
