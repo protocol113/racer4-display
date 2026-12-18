@@ -12,6 +12,8 @@ Turn a compatible DRL Racer4 into a stationary Wi-Fi light display. Design anima
 
 The browser installer builds the LEDC image on your computer. The controller blends legacy GIFs, saved Studio loops and live preview in both directions. The XIAO stores one Studio loop in alternating flash banks and sends live preview frames through RAM. The local helper provides [Wi-Fi editing](STUDIO.md), [agent scripting](AGENT.md) and playback statistics. See [prototype measurements](PERFORMANCE.md) and the [release checklist](RELEASE.md).
 
+To undo a conversion, use [Restore Original Firmware](INSTALL.md#restore-original-firmware) with the original stock backup from that board. Restore has been tested in simulation only.
+
 ## Owner experience
 
 Use desktop Chrome or Edge on a computer with USB. The installer should be served over HTTPS or loopback. Once the installer is running, owners need no compiler, Python, separate programmer or command line.

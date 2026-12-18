@@ -85,6 +85,16 @@ Turn both supplies off before moving wiring. Secure the insulated XIAO clear of 
 
 Before hanging, run a supervised restart with both supplies, confirm automatic playback, Wi-Fi reconnect, brightness and independent Off/On response. Check for resets, hot connectors, odor or flicker. Disconnect power if anything is abnormal. The prototype's single-rail supply and unattended operation are outside this test build.
 
+## Restore original firmware
+
+This experimental USB tool returns a supported Display or Display 0.1 LED controller to the stock v22 or v23 firmware and internal settings in its own original backup. The XIAO and external animation storage stay unchanged. Wi-Fi lighting control stops. This does not restore flight capability.
+
+1. Follow the [bench wiring](BENCH.md) with props removed, motors isolated and steady power. Close Studio. Connect the installed XIAO by USB. Choose **Already installed? Connect over USB** and then **Restore Original Firmware**.
+2. Select the original stock `.r4backup` with its original filename. Confirm the V8 A/B layout and same-board origin. The backup format has no unique chip ID. Matching bootloader and user row alone cannot prove ownership. Stop if you are unsure.
+3. Choose **Check board and files**. Save the new `racer4-pre-restore-…r4backup` separately. It contains the current Display firmware. Select that same file when prompted so the installer can verify it.
+4. Check the stock version. Confirm replacement and click **Restore and verify**. Keep power connected until **Original firmware verified** appears. The installer compares the entire internal flash and user row before resetting. Power down before disconnecting J3 and the XIAO.
+5. If interrupted, reconnect and choose **Restore Original Firmware → Resume interrupted restore** with the same installer build. Select the original stock file first and the pre-restore Display file second. The installer checks the write order and remaining blocks. Stop on any mismatch. Keep both files private.
+
 ## Recovery
 
 | Symptom | Action |

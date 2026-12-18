@@ -11,6 +11,7 @@ import {
   size,
   plan,
   recoveryPlan,
+  restorePlan,
 } from "./image.js";
 const $ = (id) => document.getElementById(id),
   panel = $("panel"),
@@ -201,12 +202,98 @@ function scanScreen() {
     await review(await identify(backup.before));
   });
   button("Manage Wi-Fi or get a pairing code", wifi, "text");
+  button("Restore Original Firmware", () => restoreScreen(), "text");
   button("Recover an interrupted install", recovery, "text");
 }
-function download() {
+function restoreScreen(resume = false) {
+  screen(
+    2,
+    resume ? "Resume a restore" : "Restore Original Firmware",
+    `<p>Return the LED controller to stock v22 or v23, including its saved settings. This leaves the XIAO and external GIF storage unchanged.</p>
+    ${
+      demo
+        ? "<p>Demo only. No hardware or files required.</p>"
+        : `<label>Original stock .r4backup<input type="file" id="saved" accept=".r4backup"></label>
+    ${resume ? '<label>Display backup from just before this restore<input type="file" id="previous" accept=".r4backup"></label>' : "<p>We’ll save the current Display firmware before writing.</p>"}
+    <p>Backup files don’t contain a unique chip ID. Never use another board’s files.</p>`
+    }
+    <label><input type="checkbox" id="same"> I confirmed V8 A/B and these files belong to this board.</label>`,
+  );
+  button("Check board and files", async () => {
+    check($("same").checked, "Confirm the board and backup first.");
+    if (demo) {
+      await simulate("Checking backups");
+      return confirmRestore(
+        null,
+        null,
+        null,
+        { type: "Stock v23", remaining: Array(8) },
+        resume,
+      );
+    }
+    const stock = await readBackup();
+    const previous = resume ? await readBackup("previous") : null;
+    const current = await board.scan((x) => report("Comparing two reads", x));
+    const display = previous || current;
+    const result = await restorePlan(display, current, stock);
+    if (!resume) download(display, "pre-restore-");
+    confirmRestore(display, current, stock, result, resume);
+  });
+  if (!resume)
+    button("Resume interrupted restore", () => restoreScreen(true), "text");
+  button("Cancel", scanScreen, "text");
+}
+function confirmRestore(display, current, stock, { type, remaining }, resume) {
+  if (!remaining.length) return restored(type);
+  screen(
+    3,
+    "Restore " + type + "?",
+    `<p>This replaces the Display application and current LED settings in ${remaining.length} blocks. Wi-Fi lighting control will stop. Keep power and USB connected.</p>
+    ${!resume && !demo ? '<label>Select the pre-restore backup you just saved<input type="file" id="previous" accept=".r4backup"></label>' : ""}
+    <label><input type="checkbox" id="overwrite"> Replace Display with my original firmware and settings.</label>`,
+  );
+  if (!resume && !demo)
+    button(
+      "Save another copy",
+      () => download(display, "pre-restore-"),
+      "text",
+    );
+  button("Restore and verify", async () => {
+    check($("overwrite").checked, "Confirm replacement before restoring.");
+    if (!resume && !demo) {
+      const copy = await readBackup("previous");
+      check(
+        equal(display.before, copy.before) && equal(display.row, copy.row),
+        "Select the pre-restore backup just saved.",
+      );
+    }
+    try {
+      if (demo) await simulate("Restoring");
+      else
+        await board.restore(display, current, stock, (x) =>
+          report("Restoring and verifying · " + Math.floor(x * 100) + "%", x),
+        );
+      restored(type);
+    } catch (e) {
+      restoreScreen(true);
+      throw Error(
+        e.message + " If writing started, resume with the same two files.",
+      );
+    }
+  });
+  button("Cancel", scanScreen, "text");
+}
+function restored(type) {
+  screen(
+    3,
+    demo ? "Demo restore complete" : "Original firmware verified",
+    `<p>${type} firmware and settings match the original backup. The bootloader and user row are unchanged.</p><p>Power down before disconnecting J3. Disconnect the XIAO before returning to the original wiring.</p>`,
+  );
+}
+function download(snapshot = backup, prefix = "") {
   const a = document.createElement("a");
-  a.download = "racer4-" + backup.digest.slice(0, 12) + ".r4backup";
-  a.href = URL.createObjectURL(new Blob([backup.before, backup.row]));
+  a.download = "racer4-" + prefix + snapshot.digest.slice(0, 12) + ".r4backup";
+  a.href = URL.createObjectURL(new Blob([snapshot.before, snapshot.row]));
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
@@ -234,8 +321,8 @@ function review(type) {
   });
   if (!demo) button("Save another copy", download, "text");
 }
-async function readBackup() {
-  const file = $("saved").files[0];
+async function readBackup(id = "saved") {
+  const file = $(id).files[0];
   check(file?.size === size + 512, "Choose the 524,800-byte backup.");
   const bytes = new Uint8Array(await file.arrayBuffer()),
     before = bytes.slice(0, size),

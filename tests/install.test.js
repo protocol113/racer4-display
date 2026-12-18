@@ -1,96 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Board } from "../web/board.js";
-import {
-  hash,
-  identify,
-  prepare,
-  plan,
-  recoveryPlan,
-  block,
-} from "../web/image.js";
+import { simulate } from "./simulate.js";
+import { hash, identify, prepare, plan, recoveryPlan } from "../web/image.js";
 
 const bytes = async (path) => new Uint8Array(await readFile(path));
 const basePath = process.env.LEDC_BASE;
 const skip = !basePath;
-
-// Simulate the memory access port below Board.tx. Keep the actual browser
-// scan, erase commands, page writes, lock checks and verification intact.
-function simulate(mem) {
-  let tar,
-    addr,
-    halted = false,
-    failAt,
-    erased = 0;
-  const row = new Uint8Array(512).fill(0x77);
-  const regs = new Map([
-    [0x41002118, 0x60060305],
-    [0x41004008, 0x80060400],
-    [0x41004018, 0xffffffff],
-    [0x41004010, 1],
-  ]);
-  const nvm = 0x41004000;
-  const view = new DataView(mem.buffer);
-  const page = new Uint8Array(512).fill(255);
-  let pageStart;
-  function write(a, v) {
-    if (a === 0xe000edf0) halted = !!(v & 2);
-    else if (a === 0xe000ed0c) halted = false;
-    else if (a === nvm + 20) addr = v;
-    else if (a === nvm + 4) {
-      assert(halted && addr >= 16384 && addr % block === 0);
-      if (v === 0xa501) {
-        mem.fill(255, addr, addr + block);
-        if (++erased === failAt) throw Error("power loss");
-      } else if (v === 0xa515) page.fill(255);
-      else {
-        assert.equal(v, 0xa503);
-        assert(pageStart >= addr && pageStart + 512 <= addr + block);
-        mem.set(page, pageStart);
-        page.fill(255);
-      }
-    } else if (a !== nvm + 16) {
-      assert(halted && a >= 16384 && a < mem.length);
-      pageStart = a & ~511;
-      new DataView(page.buffer).setUint32(a % 512, v, true);
-    }
-  }
-  function read(a) {
-    if (a < mem.length) return view.getUint32(a, true);
-    if (a >= 0x804000 && a < 0x804200)
-      return new DataView(row.buffer).getUint32(a - 0x804000, true);
-    if (a === 0xe000edf0) return halted ? 65536 : 0;
-    return regs.get(a) ?? 0;
-  }
-  const board = new Board({
-    async dap(p) {
-      if (p[0] !== 5) return Uint8Array.of(p[0], p[0] === 2 ? 1 : 0);
-      const result = [5, p[2], 1];
-      for (let i = 3; i < p.length;) {
-        const op = p[i++];
-        if (op & 2) {
-          const v = op === 2 ? 0x2ba01477 : op === 6 ? 0xf0000000 : read(tar);
-          result.push(v, v >>> 8, v >>> 16, v >>> 24);
-        } else {
-          const v = new DataView(p.buffer).getUint32(i, true);
-          i += 4;
-          if (op === 5) tar = v;
-          if (op === 13) write(tar, v);
-        }
-        if (op === 13 || op === 15) tar = (tar & ~1023) | ((tar + 4) & 1023);
-      }
-      return Uint8Array.from(result);
-    },
-  });
-  return {
-    board,
-    interrupt: (n) => {
-      failAt = n;
-    },
-    regs,
-  };
-}
 
 test("installer artifacts and memory-port recovery", { skip }, async () => {
   const manifest = JSON.parse(await readFile("web/build/manifest.json"));
@@ -204,5 +120,69 @@ test(
     );
     assert.equal(calls, 1);
     assert.equal(resets, 1);
+  },
+);
+
+test(
+  "restore stock, resume after erase and reject mismatches",
+  { skip },
+  async () => {
+    const base = await bytes(basePath);
+    const { delta } = JSON.parse(await readFile("web/build/manifest.json"));
+    for (const original of [
+      base,
+      ...(process.env.ORIGINAL ? [await bytes(process.env.ORIGINAL)] : []),
+    ]) {
+      const next = await prepare(original, base, delta);
+      next[0x42000] ^= 1;
+      const progress = () => {};
+      for (const cut of [0, 2]) {
+        const mem = next.slice();
+        const { board, interrupt, regs } = simulate(mem);
+        const display = await board.scan(progress);
+        const stock = { before: original, row: display.row.slice() };
+        const restore = (live, dest = stock) =>
+          board.restore(display, live, dest, progress);
+        await assert.rejects(restore(display, display), /stock v22/);
+        await assert.rejects(
+          restore(display, { ...stock, row: new Uint8Array(512) }),
+          /User row/,
+        );
+        const invalid = original.slice();
+        invalid[16384] ^= 1;
+        await assert.rejects(
+          restore(display, { ...stock, before: invalid }),
+          /Unrecognized/,
+        );
+        const boot = original.slice();
+        boot[0] ^= 1;
+        await assert.rejects(
+          restore(display, { ...stock, before: boot }),
+          /bootloader/,
+        );
+        const changed = next.slice();
+        changed[plan(next, original).at(-1)] ^= 1;
+        await assert.rejects(
+          restore({ ...display, before: changed }),
+          /partial|outside/,
+        );
+        regs.set(0x41004018, 0);
+        await assert.rejects(restore(display), /locked/);
+        regs.set(0x41004018, 0xffffffff);
+        regs.set(0xe000edf0, 65536);
+        await assert.rejects(restore(display), /pause/);
+        regs.delete(0xe000edf0);
+        assert.deepEqual(mem, next);
+        if (cut) {
+          interrupt(cut);
+          await assert.rejects(restore(display), /power loss/);
+          await assert.rejects(restore(display), /no longer matches/);
+        }
+        await restore(await board.scan(progress));
+        assert.deepEqual(mem, original);
+        assert.deepEqual((await board.scan(progress)).row, stock.row);
+        await restore(await board.scan(progress));
+      }
+    }
   },
 );

@@ -59,6 +59,23 @@ try {
       () => document.querySelector(".harness img")?.naturalWidth === 1440,
     );
     await click("Connect the installed");
+    await click("Restore Original Firmware");
+    await click("Resume interrupted restore");
+    await click("Cancel");
+    await click("Restore Original Firmware");
+    await click("Check board and files");
+    await p.waitForSelector("#status.error");
+    await p.check("#same");
+    await click("Check board and files");
+    await click("Restore and verify");
+    await p.waitForSelector("#status.error");
+    await p.check("#overwrite");
+    await click("Restore and verify");
+    await p.getByText("Demo restore complete").waitFor();
+    await p.goto(site);
+    await click("Try the demo");
+    await click("Back");
+    await click("Already installed");
     await p.check("#revision");
     await click("Check board");
     await click("Prepare display");

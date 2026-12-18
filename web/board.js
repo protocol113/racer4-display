@@ -1,4 +1,13 @@
-import { size, block, plan, check, equal, hash, identify } from "./image.js";
+import {
+  size,
+  block,
+  plan,
+  check,
+  equal,
+  hash,
+  identify,
+  restorePlan,
+} from "./image.js";
 import { sleep } from "./usb.js";
 const NVM = 0x41004000,
   DHCSR = 0xe000edf0;
@@ -134,6 +143,13 @@ export class Board {
     const changes = plan(before, after);
     if (!recover) await identify(before);
     check((await identify(after)) === "Display", "Unknown target.");
+    return this.#program({ before, row }, after, changes, progress);
+  }
+  async restore(display, current, stock, progress) {
+    const { remaining } = await restorePlan(display, current, stock);
+    return this.#program(current, stock.before, remaining, progress);
+  }
+  async #program({ before, row }, after, changes, progress) {
     if (!changes.length) return;
     let halted = false,
       started = false;
@@ -146,7 +162,7 @@ export class Board {
       await this.write(DHCSR, 0xa05f0003);
       halted = true;
       check(
-        (await this.read(DHCSR)) & 65536,
+        (await this.read(DHCSR)) & (1 << 17),
         "Could not pause LED controller.",
       );
       check(

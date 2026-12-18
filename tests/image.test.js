@@ -73,7 +73,7 @@ test(
       b = new Board(),
       mem = original.slice();
     b.attach = b.write = b.dap = async () => {};
-    b.read = async (a) => (a === 0x41004018 ? 0xffffffff : 65536);
+    b.read = async (a) => (a === 0x41004018 ? 0xffffffff : 0x30000);
     b.region = async (a, n) => (a === 0x804000 ? row : mem.slice(a, a + n));
     b.programBlock = async (a, bytes) => mem.set(bytes, a);
     await b.install({ before: original, row }, target, () => {});

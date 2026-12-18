@@ -2,6 +2,10 @@
 
 The public 1.9.10-display build uses the same LEDC application bytes as the paired prototype. Its C3 image differs to support per-owner credentials and a separate loop partition. The 1.9.9 public browser installer flashed a real spare 4 MB XIAO ESP32-C3. USB identity, TLS self-test, pairing export and a Wi-Fi join were observed. The spare also accepted the 1.9.10 application via USB, retained its pairing identity, passed the TLS self-test and returned nearby SSIDs. The public LEDC programming and interrupted-write tests still use simulated hardware. [Hardware playback measurements](PERFORMANCE.md) are from the existing prototype.
 
+## Stock restore tests
+
+Run `node tests/restore.js` with the built local installer served at http://127.0.0.1:4184/ and the pinned v22 baseline available. This Chrome test simulates the USB bridge, checks the backup download and file selection, rejects the wrong files and compares the restored flash byte for byte. It uses no physical board. The memory-port suite also checks both v22 and archived v23 with the optional fixtures, interruption after erase, stale reads, locked regions, failed CPU halt and mismatched user rows. A real stock restore and boot check are still pending.
+
 ## Completed locally
 
 - Built the C3 firmware and SAMD51 application. The unpersonalized companion matched the reference candidate SHA-256 in scripts/site.js.

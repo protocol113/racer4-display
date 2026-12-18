@@ -124,3 +124,42 @@ export function recoveryPlan(backup, current, target) {
   }
   return remaining;
 }
+
+// Both snapshots must come from this controller. Legacy files lack a chip ID.
+export async function restorePlan(display, current, stock) {
+  const type = await identify(stock.before);
+  check(
+    ["Stock v22", "Stock v23"].includes(type),
+    "Select the original stock v22 or v23 backup.",
+  );
+  check(
+    ["Display", "Display 0.1"].includes(await identify(display.before)),
+    "Select the Display snapshot saved immediately before this restore.",
+  );
+  check(
+    stock.row.length === 512 &&
+      equal(display.row, stock.row) &&
+      equal(current.row, stock.row),
+    "User row mismatch. Check the board and both backup files.",
+  );
+  const remaining = recoveryPlan(display, current, stock.before);
+  if (remaining.length) {
+    const a = remaining[0];
+    const live = current.before.subarray(a, a + block);
+    if (!equal(live, display.before.subarray(a, a + block))) {
+      // A block is erased first, then programmed in ascending 512-byte pages.
+      // Permit a torn page only if all subsequent pages are still erased.
+      let i = 0;
+      while (i < block && live[i] === stock.before[a + i]) i++;
+      const end = (Math.floor(i / 512) + 1) * 512;
+      check(
+        live
+          .subarray(0, end)
+          .every((v, j) => (v & stock.before[a + j]) === stock.before[a + j]) &&
+          live.subarray(end).every((v) => v === 255),
+        "Unexpected partial restore block.",
+      );
+    }
+  }
+  return { type, remaining };
+}
