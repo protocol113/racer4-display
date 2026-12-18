@@ -25,11 +25,17 @@
 5. Find the small two-mount-hole LEDC seated on the PDB. One side has a square Atmel SAMD51 chip and a socket labeled USB. The other has a microSD socket, a small multi-contact board connector J2 and **J3 beside the card socket**. No card is needed. Leave the PDB and its lighting wiring in place. Remove unrelated modules only if they obstruct access, with their harnesses labeled.
 6. If J3 is accessible, leave the LEDC seated. Otherwise photograph the stack and spacer order, remove its retaining hardware and lift the board evenly at both ends, perpendicular to J2. Never pry against parts. Fit the J3 plug while unpowered, align J2 exactly over its mate, press evenly over the connector and reinstall the original spacers. Stop if it rocks or will not seat flush.
 
+## Upgrading to 1.9.10
+
+Check the version in the bridge status at `http://YOUR-HOST/api/status`. For **1.9.10-display** or **1.9.9-display**, choose **Already installed**. The 1.9.9 bridge supports manual entry. To enable scanning, install the 1.9.10 application via the paired Settings page. The LEDC image is unchanged. Avoid repeating **Set up a new XIAO**, which erases the network and creates a new identity. For **0.1.0-display**, save any settings you need, disconnect the XIAO from J3 with power off, and perform a fresh XIAO installation. This erases its configuration, changes its hostname and invalidates previous pairings. OTA alone cannot create the new loop partition. Reconnect with the instructions below. The installer recognizes the earlier Display application and preserves its LEDC settings. Keep the original stock backup and the new pre-upgrade backup separately.
+
+Do not install the public C3 application over a private prototype or use this version to resume a different installer version. For an interrupted write, use the exact installer that started it.
+
 ## 3. Install the bridge before wiring
 
 1. Leave the XIAO disconnected from the drone. Press the antenna connector straight onto its socket. Open the [installer](https://protocol113.github.io/racer4-display/) in a normal Chrome or Edge window. Close serial monitors.
 2. Choose **Set up a new XIAO**, check the erase acknowledgment, choose **Choose XIAO and install** and select the Espressif USB device. If absent, use a known data cable. Hold BOOT, tap RESET, release BOOT and retry. Unplug other development boards if the port is ambiguous.
-3. Wait for the wiring screen. If using an already installed community bridge, choose **Already installed** to preserve its keys and settings. Stop if your device has the older private prototype firmware. It has a different identity format.
+3. Wait for the wiring screen. If using an already installed 1.9.10 community bridge, choose **Already installed** to preserve its keys and settings. Stop if your device has the older private prototype firmware. It has a different identity format.
 4. Unplug USB and remove all drone power. Keep the installer open.
 
 ## 4. Solder the harness
@@ -58,16 +64,20 @@ The XIAO uses these same SWD wires for programming and everyday control. The LED
 1. Choose **Connect the installed bridge** and select the XIAO again without holding BOOT. Confirm V8 and choose **Check board and save backup**. Wait for two matching reads.
 2. Save the 524,800-byte **.r4backup** file. Preserve the generated filename and make a second private copy. It holds 512 KiB internal flash plus the 512-byte user row. External animation storage is separate. Never post a backup, device key, PIN or network password in an issue.
 3. Read the identified firmware. Confirm A/B only if established in step 1. Select the same saved file. Choose **Prepare display firmware**. The browser fetches and verifies the [pinned stock base](https://raw.githubusercontent.com/Open-DRL-Project/DRL-Racer4/8e33bba1bf783a73dc6af8d0380d3d19af4589df/firmware/baselines/ledc_v22.bin). If blocked, save that exact file and select it under the local base option. A UF2 or XIAO binary cannot substitute.
-4. Review the changes. A v23 installation becomes a modified v22 application with migrated settings. Choose **Install and verify**. Disable computer sleep and keep both supplies attached until readback and the live reply succeed. Do not reload or open another serial session.
+4. Review the changes. A v23 installation becomes a modified v22 application with migrated settings. Choose **Install and verify**. Disable computer sleep and keep both supplies attached until readback and the live controller and mixer checks succeed. Do not reload or open another serial session.
 5. Choose **Add Eclipse and continue** for a first animation in a free slot. Keep existing GIFs if storage is full. Confirm the spine and arms visibly animate. Small constant status lights near the body do not count.
 
 ## 6. Pair and customize
 
-1. Enter the 2.4 GHz name and password, then choose **Connect to Wi-Fi**. Save the displayed device name and IP. Open controls on the same network. If .local fails, use the numeric address. The device runs its own control page. The GitHub site does not control the lights remotely.
+Choose **Scan networks** and select a nearby network. For a hidden network, enter the exact name manually. Enter the password and press Enter or click **Connect to Wi-Fi**. Use **Scan again** to refresh the list. The XIAO does the scan, so it shows networks reachable from the display. To change networks later use the same options in paired Settings.
+
+1. Save the displayed device name and IP. Open controls on the same network. If .local fails, use the numeric address. The device runs its own control page. The GitHub site does not control the lights remotely.
 2. Choose **Show a five-minute pairing PIN** over USB. Open Settings on your display. It uses self-signed HTTPS. Verify the address against the USB installer before accepting the device certificate. Enter the PIN. A new pairing replaces the old one. If expired, reconnect through **Already installed → Manage Wi-Fi or get a pairing code**.
 3. Start at low brightness. Compare Off and On, then try 128 out of 255. Test two GIFs, change the dwell time and start cycling. The controller's independent loop and the bridge's saved playlist are separate. Choose the bridge playlist to control order.
 4. In [Motion Studio](https://protocol113.github.io/racer4-display/studio.html) choose a scene, edit layers and export. Save the editable project separately. In the paired device page choose **Upload animation**, select the 42 × 13 GIF, choose a free slot from 0–31, leave replacement unchecked and choose **Send GIF**. Wait for success. Select the slot to test it. In **Saved playlist** enter occupied slot numbers separated by commas, save and start cycling. [Studio reference](STUDIO.md) · [Local automation and Home Assistant](README.md#smart-controls).
 5. Keep the controller on a trusted LAN. Anyone with network access can operate basic controls. Never forward ports. For a bridge update use only a matching community C3 application file in **Update C3 firmware**. LEDC changes require the USB installer. Do not feed it a merged image, backup, bootloader or another ESP model's firmware.
+
+For direct Wi-Fi animation editing, choose **Save private Studio pairing file** before disconnecting USB. Follow [local Studio setup](STUDIO.md#local-wi-fi-preview). You can return through **Already installed → Manage Wi-Fi or get a pairing code → Already connected** to save another copy.
 
 ## 7. Reassemble and mount
 

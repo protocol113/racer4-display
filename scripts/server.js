@@ -1,3 +1,5 @@
+import { connect, drone } from "./drone.js";
+await connect();
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 const types = {
@@ -13,6 +15,11 @@ const port = Number(process.env.PORT || 4184);
 http
   .createServer(async (req, res) => {
     const path = req.url.split("?")[0];
+    if (
+      path.startsWith("/drone/") &&
+      ["localhost:" + port, "127.0.0.1:" + port].includes(req.headers.host)
+    )
+      return drone(req, res);
     const name = path === "/" ? "index.html" : path.slice(1);
     if (
       !["localhost:" + port, "127.0.0.1:" + port].includes(req.headers.host) ||

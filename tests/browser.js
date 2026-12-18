@@ -1,3 +1,4 @@
+const site = process.env.R4_TEST_SITE || "http://127.0.0.1:4184/";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -17,9 +18,7 @@ try {
     });
     p.setDefaultTimeout(4500);
     await p.route("**/*", (r) =>
-      r.request().url().startsWith("http://127.0.0.1:4184/")
-        ? r.continue()
-        : r.abort(),
+      r.request().url().startsWith(site) ? r.continue() : r.abort(),
     );
     await p.addInitScript(() =>
       Object.defineProperty(navigator, "serial", {
@@ -30,7 +29,7 @@ try {
         },
       }),
     );
-    await p.goto("http://127.0.0.1:4184/");
+    await p.goto(site);
     await p.waitForSelector("h1");
     await p.waitForSelector("#pixels circle[fill]");
     const signature = () =>
@@ -56,6 +55,9 @@ try {
     await p.waitForSelector("#status.error");
     await p.check("#erase");
     await click("Choose XIAO");
+    await p.waitForFunction(
+      () => document.querySelector(".harness img")?.naturalWidth === 1440,
+    );
     await click("Connect the installed");
     await p.check("#revision");
     await click("Check board");

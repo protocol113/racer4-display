@@ -3,7 +3,7 @@
 }
 body {
   margin: 0;
-  background: #0e1014;
+  background: #090a0e;
   color: #edf0f4;
   font:
     14px/1.45 -apple-system,
@@ -11,7 +11,7 @@ body {
     system-ui,
     sans-serif;
   color-scheme: dark;
-  --g: #bcfb71;
+  --g: #ff6675;
   --edge: #30343d;
   --muted: #a6adbd;
   --panel: #171a20;
@@ -68,8 +68,8 @@ i {
 }
 .green,
 .green:hover {
-  background: var(--g);
-  color: #152009;
+  background: #ce122b;
+  color: #fff;
   font-weight: 660;
 }
 .row,
@@ -666,4 +666,43 @@ a {
     background: #0002;
     backdrop-filter: none;
   }
+}
+#wifiBar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+#wifiBar button {
+  font-size: 12px;
+  padding: 6px 9px;
+}
+#droneState {
+  margin-right: auto;
+  background: transparent;
+  border: 0;
+  color: #afbcca;
+}
+#droneState.online {
+  color: #7be5bc;
+}
+
+header {
+  border-top: 3px solid #ff253b;
+}
+header b:before {
+  content: "";
+  display: inline-block;
+  transform: skew(-18deg);
+  width: 9px;
+  height: 16px;
+  margin-right: 7px;
+  background: #ff253b;
+}
+header i {
+  color: #ff334b;
+}
+.green:hover {
+  background: #e51530;
 }

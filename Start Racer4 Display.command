@@ -7,11 +7,15 @@ if [[ ! -f web/build/app.js ]]; then
   exit 1
 fi
 if ! curl -fsS --max-time 2 http://127.0.0.1:4184/build/manifest.json | cmp -s - web/build/manifest.json; then
-  node scripts/server.js &
+  if [[ -f private/start.sh ]]; then
+    sh private/start.sh &
+  else
+    node scripts/server.js &
+  fi
   server=$!
   trap 'kill "$server" 2>/dev/null || true' EXIT
   sleep 1
   kill -0 "$server"
 fi
-open -a "Google Chrome" http://127.0.0.1:4184/
+open -a "Google Chrome" http://127.0.0.1:4184/studio.html
 if [[ -n "${server:-}" ]]; then wait "$server"; fi

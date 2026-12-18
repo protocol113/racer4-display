@@ -1,3 +1,4 @@
+import { validate, packLoop } from "./project.js";
 import {
   paintAt,
   layer,
@@ -5,7 +6,6 @@ import {
   render,
   frames,
   value,
-  encode,
   props,
   modes,
   zones,
@@ -135,69 +135,6 @@ function notify(s) {
   $("toast").textContent = s;
   toastTimer = setTimeout(() => ($("toast").textContent = ""), 3300);
 }
-function validate(o) {
-  if (
-    o?.split ||
-    o?.format !== "r4studio-1" ||
-    !Number.isFinite(o.seconds) ||
-    !Number.isFinite(o.level) ||
-    typeof o.name !== "string" ||
-    !Array.isArray(o.layers) ||
-    !o.layers.length ||
-    o.layers.length > 24 ||
-    !(o.seconds >= 1 && o.seconds <= 12) ||
-    ![10, 15, 20, 25, 30].includes(o.fps) ||
-    !(o.level >= 0 && o.level <= 100)
-  )
-    throw Error("Invalid project");
-  for (const l of o.layers) {
-    if (
-      ![...effects, "GIF", "Paint", "Text"].includes(l.type) ||
-      typeof l.name !== "string" ||
-      !zones.includes(l.zone) ||
-      !modes.includes(l.blend) ||
-      !Array.isArray(l.colors) ||
-      !l.colors.length ||
-      l.colors.length > 8 ||
-      !l.colors.every((c) => /^#[a-f0-9]{6}$/i.test(c)) ||
-      !(l.start >= 0 && l.end <= 100 && l.start < l.end)
-    )
-      throw Error("Invalid layer");
-    for (const k of [...props, "start", "end", "cycles", "fade"])
-      if (!Number.isFinite(l[k]) || Math.abs(l[k]) > 10000)
-        throw Error("Invalid parameter");
-    for (const [k, keys] of Object.entries(l.keys))
-      if (
-        !props.includes(k) ||
-        !Array.isArray(keys) ||
-        !keys.every((a) => a.length === 2 && a.every(Number.isFinite))
-      )
-        throw Error("Invalid keyframes");
-    if (l.type === "GIF")
-      decode(Uint8Array.from(atob(l.src), (c) => c.charCodeAt(0)));
-    if (l.type === "Text" && (typeof l.text !== "string" || l.text.length > 60))
-      throw Error("Invalid caption");
-    if (
-      l.type === "Paint" &&
-      (Object.keys(l.cels || {}).some(
-        (k) => !/^([1-9]\d{0,3}|10000)$/.test(k),
-      ) ||
-        ![l.cells, ...Object.values(l.cels || {})].every(
-          (d) =>
-            d &&
-            typeof d === "object" &&
-            Object.entries(d).every(
-              ([i, c]) =>
-                /^\d+$/.test(i) && +i < 546 && /^#[a-f0-9]{6}$/i.test(c),
-            ),
-        ))
-    )
-      throw Error("Invalid drawing");
-    if (l.audio && (!Array.isArray(l.audio) || !l.audio.every(Number.isFinite)))
-      throw Error("Invalid audio envelope");
-  }
-  return o;
-}
 try {
   const saved = localStorage.getItem(cache);
   if (saved) {
@@ -217,6 +154,7 @@ function save() {
   last = next;
   store();
 }
+
 function store() {
   try {
     localStorage.setItem(cache, last);
@@ -418,13 +356,14 @@ function display(data) {
     ctx.fillRect((i % 42) * 10, Math.floor(i / 42) * 10, 9, 9);
   }
 }
+let livePixels;
 function tick(now) {
   if (!document.hidden && playing && !$("modal").open)
     t = (t + Math.min(120, now - (soloTime || now)) / 1000 / p.seconds) % 1;
   soloTime = now;
   const f = Math.floor(t * count() + 1e-8);
   if (dirty || f !== lastFrame) {
-    display(render(p, f / count()));
+    display((livePixels = render(p, f / count())));
     dirty = false;
     lastFrame = f;
     $("clock").textContent =
@@ -1158,6 +1097,35 @@ on("help", () =>
     "<h2>Motion Studio</h2><p>Click an effect to stack it above the existing layers. Scenes replace the stack. Media adds GIFs, scrolling text, painting or an audio envelope.</p><p>Drag clip edges to trim. Drag the middle to move. Click the ruler to scrub. Set a diamond beside a slider, move to another time and adjust the slider for a second key. Click a key in the inspector to jump there.</p><p>Paint on the drone or the map. Columns 0–38 feed the spine, 39 and 40 drive paired arms, and 41 stays black. Race mode samples 25 spine rows. Arm orientation is an estimate.</p><p>Space plays or pauses. Arrow keys step. ⌘/Ctrl Z undoes, Shift Z with the same modifier redoes, and ⌘/Ctrl S saves. Drop a GIF, audio clip or project onto the stage.</p>",
   ),
 );
+let cached;
+function encodeLoop(draft = false) {
+  const key = (draft ? "draft" : "full") + stringify(p);
+  if (cached?.key === key) return cached.job;
+  const worker = new Worker(new URL("./encode-worker.js", import.meta.url), {
+    type: "module",
+  });
+  let deadline;
+  const job = new Promise((resolve, reject) => {
+    deadline = setTimeout(
+      () => reject(Error("GIF encoding timed out. Try a shorter loop.")),
+      60000,
+    );
+    worker.onmessage = ({ data }) =>
+      data.error ? reject(Error(data.error)) : resolve(data);
+    worker.onerror = () => reject(Error("Could not start GIF encoder"));
+    worker.postMessage({ project: p, draft });
+  })
+    .catch((e) => {
+      if (cached?.key === key) cached = null;
+      throw e;
+    })
+    .finally(() => {
+      clearTimeout(deadline);
+      worker.terminate();
+    });
+  cached = { key, job };
+  return job;
+}
 let proofTimer;
 modal.onclose = () => {
   modal.classList.remove("exporting");
@@ -1168,9 +1136,9 @@ modal.onclose = () => {
 on("export", () => {
   modal.classList.add("exporting");
   open("<h2>Export for Racer4</h2><p>Encoding and checking the loop…</p>");
-  setTimeout(() => {
+  setTimeout(async () => {
     try {
-      const { gif, n, colors } = encode(p),
+      const { gif, n, colors } = await encodeLoop(),
         fs = decode(gif);
       if (!modal.open) return;
 
@@ -1290,3 +1258,352 @@ refresh();
 shelf();
 await model();
 requestAnimationFrame(tick);
+
+// The local helper keeps bridge credentials outside the page and project files.
+if (
+  ["localhost", "127.0.0.1"].includes(location.hostname) ||
+  location.search === "?paired"
+) {
+  const live = $("live");
+  let session,
+    frameBusy = false,
+    statsJob = null,
+    liveTimer,
+    lastSeen = 0;
+  async function push() {
+    if (frameBusy || !session || !livePixels) return;
+    frameBusy = true;
+    try {
+      const frame = new Uint8Array(533);
+      for (let i = 0; i < 533; i++) {
+        const j = 4 * (i + Math.floor(i / 41));
+        frame[i] =
+          (livePixels[j] & 224) |
+          ((livePixels[j + 1] >> 3) & 28) |
+          (livePixels[j + 2] >> 6);
+      }
+      const r = await fetch("/drone/frame", {
+        method: "POST",
+        body: frame,
+        headers: { "X-R4-Studio": "1", "X-Session": session },
+      });
+      if (!r.ok) throw Error("Stream expired");
+      await r.arrayBuffer();
+    } catch (e) {
+      if (session) endLive();
+    } finally {
+      frameBusy = false;
+    }
+  }
+  async function endLive() {
+    if (!session) return;
+    const id = session;
+    session = null;
+    clearInterval(liveTimer);
+    live.disabled = true;
+    if (statsJob) await statsJob.catch(() => {});
+    try {
+      const result = await fetch("/drone/stop", {
+        method: "POST",
+        headers: { "X-R4-Studio": "1", "X-Session": id },
+        keepalive: true,
+      });
+      await result.text();
+    } catch {}
+    busy = false;
+    live.textContent = "Live preview";
+    discover();
+  }
+  live.onclick = async () => {
+    if (session) return endLive();
+    if (busy || !online) return;
+    busy = true;
+    live.disabled =
+      replay.disabled =
+      archive.disabled =
+      send.disabled =
+      cycle.disabled =
+        true;
+    state.textContent = "Connecting…";
+    try {
+      if (polling) await pollJob;
+      session = (await api("start", new Uint8Array([1]))).id;
+      if (document.hidden) return endLive();
+      live.disabled = false;
+      live.textContent = "Stop live";
+      state.textContent = "● Streaming · RAM only";
+      lastSeen = 0;
+      push();
+      liveTimer = setInterval(push, 50);
+    } catch (e) {
+      notify(e.message);
+      busy = false;
+      discover();
+    }
+  };
+  setInterval(async () => {
+    if (!session || statsJob) return;
+    statsJob = api("stats");
+    const id = session;
+    try {
+      const d = await statsJob;
+      if (id !== session) return;
+      if (!d.live) {
+        notify("Stream ended");
+        return endLive();
+      }
+      state.textContent =
+        d.shown > lastSeen ? "● Live · frame " + d.shown : "Waiting for LEDs…";
+      lastSeen = d.shown;
+    } catch {
+    } finally {
+      statsJob = null;
+    }
+  }, 3000);
+  const state = $("droneState"),
+    send = $("air"),
+    cycle = $("cycle");
+  $("wifiBar").hidden = false;
+  let busy = false,
+    online = false,
+    polling = false,
+    pollJob = null;
+  async function api(action, body) {
+    const controller = new AbortController();
+    const timeout = setTimeout(
+      () => controller.abort(),
+      action === "send" ? 420000 : 60000,
+    );
+    try {
+      const response = await fetch("/drone/" + action, {
+        signal: controller.signal,
+        method: body ? "POST" : "GET",
+        headers: {
+          "X-R4-Studio": "1",
+          ...(body ? { "Content-Type": "image/gif" } : {}),
+        },
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      return result;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  const info = document.createElement("div");
+  info.setAttribute("role", "status");
+  info.style.cssText =
+    "flex-basis:100%;font-size:12px;color:#d1dce7;line-height:1.5";
+  $("wifiBar").append(info);
+  const library = document.createElement("button");
+  library.textContent = "Agent projects";
+  info.before(library);
+  library.onclick = async () => {
+    try {
+      const items = await api("projects");
+      open(
+        '<h2>Agent projects</h2><p>Share a copy on this Mac or open the latest revision. Undo returns to your previous draft.</p><input id="agentName" placeholder="blue-comet" maxlength="48" aria-label="New project ID"><button id="shareAgent" class="green">Share copy</button><hr><div id="agentItems"></div>',
+      );
+      $("agentName").value =
+        p.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .slice(0, 38) +
+        "-" +
+        Date.now().toString(36);
+      on("shareAgent", async () => {
+        try {
+          const id = $("agentName").value;
+          if (!/^[a-z][a-z0-9-]{0,47}$/.test(id))
+            throw Error("Use lowercase letters, numbers and dashes");
+          await api("projects/" + id, stringify(p));
+          modal.close();
+          notify("Shared " + id);
+        } catch (e) {
+          notify(e.message);
+        }
+      });
+      for (const item of items) {
+        const b = document.createElement("button");
+        b.className = "wide";
+        b.textContent = item.id + " · revision " + item.revision;
+        b.onclick = async () => {
+          try {
+            const d = await api("projects/" + item.id);
+            const next = validate(d.project);
+            change(() => {
+              p = next;
+              sel = 0;
+              t = 0;
+            });
+            modal.close();
+          } catch (e) {
+            notify(e.message);
+          }
+        };
+        $("agentItems").append(b);
+      }
+    } catch (e) {
+      notify(e.message);
+    }
+  };
+  let follow,
+    fast = false;
+  const archive = document.createElement("button"),
+    replay = document.createElement("button");
+  archive.textContent = "Save to LEDC (slow)";
+  replay.textContent = "Replay saved loop";
+  archive.hidden = replay.hidden = true;
+  archive.onclick = () => execute("send");
+  replay.onclick = () => execute("replay");
+  info.before(replay, archive);
+  function displayStatus(d) {
+    clearTimeout(follow);
+    if (d.transfer) {
+      live.disabled =
+        replay.disabled =
+        archive.disabled =
+        send.disabled =
+        cycle.disabled =
+          true;
+      state.textContent =
+        d.transfer.phase +
+        " " +
+        (d.transfer.slot ?? "") +
+        " · " +
+        d.elapsed +
+        "s";
+      info.textContent =
+        "Lights may pause while saving. Playback starts automatically.";
+      follow = setTimeout(discover, 2000);
+      return;
+    }
+    info.textContent = "";
+    fast = !!d.fast;
+    archive.hidden = !fast;
+    replay.hidden = !d.savedLoop || d.quick;
+    replay.disabled = archive.disabled = !d.brightness;
+    online = true;
+    state.classList.add("online");
+    state.textContent =
+      "● Racer4 · " +
+      Math.round((d.brightness * 100) / 255) +
+      "% · " +
+      (d.quick
+        ? "Studio loop"
+        : (d.cycling ? "Playlist · GIF " : "Repeating GIF ") + d.slot);
+    state.title =
+      d.host + " • " + d.playlist.length + " in playlist. Click to refresh.";
+    live.disabled = !d.brightness;
+    send.disabled = busy || !d.brightness;
+    send.title = fast
+      ? "Replaces the last Studio loop on the ESP32. Up to 122 frames."
+      : "Writes this loop to the first free slot and starts it. Existing GIFs are preserved.";
+    cycle.disabled = busy || d.cycling;
+  }
+  async function discover() {
+    if (busy || polling || document.hidden) return;
+    polling = true;
+    try {
+      pollJob = api("status");
+      const result = await pollJob;
+      if (!busy) displayStatus(result);
+    } catch (e) {
+      live.disabled = true;
+      online = false;
+      state.classList.remove("online");
+      state.textContent = "○ Racer4 offline · Retry";
+      state.title = e.message;
+      replay.disabled =
+        archive.disabled =
+        send.disabled =
+        cycle.disabled =
+          true;
+    } finally {
+      polling = false;
+    }
+  }
+  async function execute(action) {
+    if (busy || !online) return;
+    busy = true;
+    live.disabled =
+      replay.disabled =
+      archive.disabled =
+      send.disabled =
+      cycle.disabled =
+        true;
+    let timer,
+      stage = "Preparing GIF",
+      started = Date.now(),
+      checking = false;
+    const update = () => {
+      state.textContent =
+        stage + " · " + Math.floor((Date.now() - started) / 1000) + "s";
+    };
+    try {
+      if (polling) await pollJob;
+      let body = new Uint8Array();
+      if (action === "loop" || action === "replay") {
+        stage = action === "loop" ? "Sending loop" : "Starting loop";
+        update();
+        info.textContent = "Waiting for LED confirmation…";
+        timer = setInterval(update, 1000);
+        if (action === "loop") body = packLoop(p);
+      } else if (action === "send") {
+        update();
+        timer = setInterval(update, 1000);
+        info.textContent = "Encoding animation…";
+        body = (await encodeLoop()).gif;
+        stage = "Sending GIF";
+        update();
+        info.textContent =
+          "Lights may pause while saving. Playback starts automatically.";
+        clearInterval(timer);
+        timer = setInterval(async () => {
+          update();
+          if (checking || document.hidden) return;
+          checking = true;
+          try {
+            const d = await api("status");
+            if (timer && d.transfer) {
+              stage = d.transfer.phase + " " + (d.transfer.slot ?? "");
+              update();
+            }
+          } catch {
+          } finally {
+            checking = false;
+          }
+        }, 2000);
+      } else state.textContent = "Restoring playlist…";
+      const d = await api(action, body);
+      busy = false;
+      displayStatus(d);
+      notify(
+        action === "loop" || action === "replay"
+          ? "Studio loop playing"
+          : action === "send"
+            ? "Playing GIF " + d.slot + " on Racer4"
+            : "Playlist resumed",
+      );
+    } catch (e) {
+      state.textContent = "Check drone · Retry";
+      info.textContent =
+        e.message + " · Tap Retry to check playback before sending again.";
+      online = false;
+    } finally {
+      clearInterval(timer);
+      timer = null;
+      busy = false;
+    }
+  }
+  state.onclick = discover;
+  send.onclick = () => execute(fast ? "loop" : "send");
+  cycle.onclick = () => execute("cycle");
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) endLive();
+    else discover();
+  });
+  setInterval(discover, 20000);
+  discover();
+}

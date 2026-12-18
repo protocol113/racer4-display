@@ -1,3 +1,4 @@
+const site = process.env.R4_TEST_SITE || "http://127.0.0.1:4184/";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
@@ -21,7 +22,7 @@ try {
     p.on("console", (m) => {
       if (m.type() === "error") console.log(m.text().slice(0, 130));
     });
-    await p.goto("http://127.0.0.1:4184/studio.html");
+    await p.goto(site + "studio.html");
     await p.waitForSelector("#pixels circle[fill]");
     await p.waitForTimeout(350);
     await p.screenshot({

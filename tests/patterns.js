@@ -1,3 +1,4 @@
+const site = process.env.R4_TEST_SITE || "http://127.0.0.1:4184/";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "chrome" });
@@ -6,7 +7,7 @@ try {
     const p = await b.newPage({ viewport: { width, height: 850 } });
     p.setDefaultTimeout(5000);
     p.on("pageerror", (e) => console.log(e.message));
-    await p.goto("http://127.0.0.1:4184/patterns.html");
+    await p.goto(site + "patterns.html");
     await p.waitForSelector("#pixels circle[fill]");
     await p.click("#play");
     const count = () => p.locator('#pixels circle:not([fill="none"])').count();

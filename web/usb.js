@@ -10,11 +10,18 @@ export function crc(s) {
   return (~n >>> 0).toString(16).padStart(8, "0");
 }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export async function select() {
+export async function select(reconnect = false) {
   check(
     navigator.serial,
     "Open this page on a computer in Chrome or Edge using localhost or HTTPS.",
   );
+  if (reconnect && navigator.serial.getPorts) {
+    const known = (await navigator.serial.getPorts()).filter(port => {
+      const info = port.getInfo();
+      return info.usbVendorId === 0x303a && info.usbProductId === 0x1001;
+    });
+    if (known.length === 1) return known[0];
+  }
   return navigator.serial.requestPort({
     filters: [{ usbVendorId: 0x303a, usbProductId: 0x1001 }],
   });

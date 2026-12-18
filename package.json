@@ -8,11 +8,15 @@
     "start": "node scripts/server.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "esbuild": "0.28.2",
     "esptool-js": "0.7.1",
     "node-forge": "1.4.5",
     "omggif": "1.0.10",
     "playwright-core": "1.66.0",
-    "prettier": "3.10.3"
+    "pngjs": "^7.0.0",
+    "prettier": "3.10.3",
+    "quickjs-emscripten": "^0.32.0",
+    "zod": "^4.6.7"
   }
 }

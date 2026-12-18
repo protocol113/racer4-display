@@ -12,3 +12,5 @@
 node_modules/
 *.r4backup
 *.key
+*.r4pair
+web/assets/wiring.svg

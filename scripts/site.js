@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { hash, check } from "../web/image.js";
 const out = "web/build/";
 await mkdir(out, { recursive: true });
+await copyFile("guide/wiring.svg", "web/assets/wiring.svg");
 const files = [];
 for (const [address, path] of [
   [0, "bridge/.pio/build/c3/bootloader.bin"],
@@ -21,6 +22,25 @@ for (const [address, path] of [
   await copyFile(path, out + name);
   files.push({ address, name, sha: await hash(bytes) });
 }
+const partition = await readFile(out + "partitions.bin");
+for (const [name, addr, size] of [
+  ["spiffs", 0x3d0000, 4096],
+  ["loops", 0x3d1000, 131072],
+  ["coredump", 0x3f1000, 61440],
+]) {
+  const pos = partition.indexOf(name);
+  check(
+    pos >= 12 &&
+      partition.readUInt32LE(pos - 8) === addr &&
+      partition.readUInt32LE(pos - 4) === size,
+    "Unexpected partition layout: " + name,
+  );
+}
+const app = await readFile(out + "firmware.bin");
+check(
+  app.includes("1.9.10-display") && app.length <= 0x1e0000,
+  "Rebuild the public C3 firmware",
+);
 const base = await readFile(process.env.LEDC_BASE || "ledc/build/stock.bin"),
   next = await readFile("ledc/build/LEDC_v22_candidate.bin");
 check(
@@ -30,7 +50,7 @@ check(
 );
 check(
   (await hash(next)) ===
-    "27862d2d9f5df658a651c9bda7dd3ac98c0444c627261d1ad602c956e59b7e1f",
+    "2f5b08deec025497ac12ffd9bd6c4567f5d3097cf964041d9bb35ab219fa2fbb",
   "Check ARM compiler and companion sources",
 );
 let delta = [];
@@ -43,7 +63,15 @@ for (let i = 0; i < base.length;) {
   while (i < base.length && base[i] !== next[i]) i++;
   delta.push([start, Array.from(next.subarray(start, i))]);
 }
-await writeFile(out + "manifest.json", JSON.stringify({ files, delta }));
+await writeFile(
+  out + "manifest.json",
+  JSON.stringify({
+    version: "1.9.10-display",
+    companion: await hash(next),
+    files,
+    delta,
+  }),
+);
 await build({
   entryPoints: ["web/app.js"],
   bundle: true,
@@ -65,6 +93,14 @@ await build({
   entryPoints: ["web/studio.js"],
   bundle: true,
   outfile: out + "studio.js",
+  format: "esm",
+  minify: true,
+  legalComments: "eof",
+});
+await build({
+  entryPoints: ["web/encode-worker.js"],
+  bundle: true,
+  outfile: out + "encode-worker.js",
   format: "esm",
   minify: true,
   legalComments: "eof",

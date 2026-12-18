@@ -42,6 +42,13 @@ void usbDap(const char *line){
    if(v<0)return;
    if(i&1)packet[i/2]|=v;else packet[i/2]=v<<4;
   }
+  // Give USB exclusive use of J3 before connecting the debugger.
+  if(packet[0]==2){
+   if(quick::saving)return;
+   quick::stop();
+   if(live::running)live::stop();
+   cycling=false;
+  }
   int m=((link4.mode&&link4.mode!=3)||restartAt)?0:probe::packet(packet,len/2,response);
   if(!m)result="error";
   else{

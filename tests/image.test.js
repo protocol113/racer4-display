@@ -151,3 +151,25 @@ test("framed USB reads reassemble split data and reject wrong request IDs", asyn
   u.reader = { read: async () => ({ value: pieces.shift(), done: false }) };
   assert.deepEqual(await u.dap([2, 1]), Uint8Array.of(2, 1));
 });
+
+test("only reconnect reuses a single granted Espressif port", async () => {
+  const { select } = await import("../web/usb.js");
+  const port = { getInfo: () => ({ usbVendorId: 0x303a, usbProductId: 0x1001 }) };
+  let ports = [port];
+  const old = Object.getOwnPropertyDescriptor(navigator, "serial");
+  Object.defineProperty(navigator, "serial", {
+    configurable: true,
+    value: { getPorts: async () => ports, requestPort: async () => "chooser" },
+  });
+  try {
+    assert.equal(await select(true), port);
+    assert.equal(await select(), "chooser");
+    ports = [port, port];
+    assert.equal(await select(true), "chooser");
+    ports = [];
+    assert.equal(await select(true), "chooser");
+  } finally {
+    if (old) Object.defineProperty(navigator, "serial", old);
+    else delete navigator.serial;
+  }
+});

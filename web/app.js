@@ -43,6 +43,7 @@ function report(text, fraction) {
 }
 function screen(n, heading, content) {
   step = n;
+  document.querySelector("main").classList.toggle("wiring", n === 1);
   report("");
   document.querySelector("nav").innerHTML = [
     "Bridge",
@@ -91,6 +92,7 @@ function button(text, fn, kind = "primary") {
     }
   };
   panel.append(b);
+  return b;
 }
 async function simulate(label) {
   for (let i = 0; i <= 5; i++) {
@@ -112,7 +114,7 @@ function home() {
   screen(
     0,
     "Light up your Racer4.",
-    `<p>Turn your Racer4 into a Wi-Fi wall display. Set up the lights here, then control them from your phone.</p>
+    `<p>Installer 1.9.10 · Turn your Racer4 into a Wi-Fi wall display. Set up the lights here, then control them from your phone.</p>
  <ul><li>Seeed XIAO ESP32-C3 and USB-C data cable</li><li>Racer4 V8 LED board and five-pin J3 cable</li><li>Desktop Chrome or Edge and 2.4 GHz Wi-Fi</li></ul>`,
   );
   button("Set up a new XIAO →", confirmFlash);
@@ -143,14 +145,15 @@ function wiring() {
     1,
     "Connect the LED board.",
     `<p>Unplug USB and remove all power before wiring. On J3, pin 1 is beside the dot and J3 label. Count from that end. Wire colors can vary.</p>
- <table><tr><td>1 · 3V3</td><td>Leave insulated</td></tr><tr><td>2 · Ground</td><td>GND</td></tr><tr><td>3 · Reset</td><td>D4</td></tr><tr><td>4 · Clock</td><td>D3</td></tr><tr><td>5 · Data</td><td>D2</td></tr></table>
+ <a class="harness" href="assets/wiring.svg" target="_blank" rel="noopener"><img src="assets/wiring.svg" alt="MicroSD side, J3 pin 1 by the dot. Insulate 1. Connect 2 to GND, 3 to D4, 4 to D3 and 5 to D2."><span>Open full-size wiring diagram ↗</span></a>
+ <details><summary>Pin list</summary><table><tr><td>1 · 3V3</td><td>Leave insulated</td></tr><tr><td>2 · Ground</td><td>GND</td></tr><tr><td>3 · Reset</td><td>D4</td></tr><tr><td>4 · Clock</td><td>D3</td></tr><tr><td>5 · Data</td><td>D2</td></tr></table></details>
  <p>For this test, use USB for the XIAO and the original LED board supply. Keep the motors disconnected. Reconnect USB and apply steady board power.</p>`,
   );
   button("Connect the installed bridge →", connect);
 }
 async function connect() {
   if (!demo) {
-    const port = await select();
+    const port = await select(true);
     const next = new USB(port);
     try {
       await next.open();
@@ -159,6 +162,10 @@ async function connect() {
       check(
         /^racer4-[a-f0-9]{8}\.local$/.test(info.host),
         "This bridge needs display firmware.",
+      );
+      check(
+        info.version === manifest.version || info.version === "1.9.9-display",
+        "Use the matching 1.9.10 community bridge. Older partition layouts require a fresh XIAO setup with the drone disconnected.",
       );
       host = info.host;
       usb = next;
@@ -305,7 +312,9 @@ async function verify() {
       await sleep(1400);
       try {
         await usb.api("control", { cmd: "probe" });
-        ready = (await usb.api("status")).extended;
+        ready =
+          (await usb.api("status")).extended &&
+          (await usb.api("fades")).clockOK === 1;
       } catch {}
     }
     check(
@@ -353,13 +362,20 @@ function wifi() {
     4,
     "Join your Wi-Fi.",
     `<p>Use a 2.4 GHz network you trust. Anyone on it can control the lights. Uploads and updates require pairing.</p>
- <label>Network name<input id="ssid" autocomplete="off" maxlength="32" value="${demo ? "Demo Wi-Fi" : ""}"></label>
- <label>Password<input id="pw" type="password" autocomplete="new-password" value="${demo ? "simulated" : ""}"></label>`,
+ <div class="scanRow"><select aria-label="Nearby networks" id="nearby"><option value="">Choose a network or type below</option></select><button id="scan" type="button">Scan networks</button></div>
+ <form id="wifiForm"><label>Network name<input id="ssid" autocomplete="off" maxlength="32" value="${demo ? "Demo Wi-Fi" : ""}"></label>
+ <label>Password<input id="pw" maxlength="63" type="password" autocomplete="new-password" value="${demo ? "simulated" : ""}"></label></form>`,
   );
-  button("Connect to Wi-Fi", async () => {
+  const join = button("Connect to Wi-Fi", async () => {
     check(
       $("ssid").value && $("pw").value.length >= 8,
       "Enter the network name and at least eight password characters.",
+    );
+    const ssid = $("ssid").value;
+    const enc = new TextEncoder();
+    check(
+      enc.encode(ssid).length <= 32 && enc.encode($("pw").value).length <= 63,
+      "Check the network name and password length.",
     );
     if (demo) await simulate("Joining the network");
     else {
@@ -371,7 +387,7 @@ function wifi() {
         let s = await usb.api("network");
         if (!s.joining) {
           check(
-            s.station && s.connected_ssid === $("ssid").value,
+            s.station && s.connected_ssid === ssid,
             "Could not connect. Check the network details.",
           );
           check(
@@ -386,6 +402,66 @@ function wifi() {
     }
     finish();
   });
+  const form = $("wifiForm"),
+    nearby = $("nearby"),
+    scan = $("scan");
+  join.type = "submit";
+  form.append(join);
+  // The shared button handler owns validation, USB transport and busy state.
+  const submit = join.onclick;
+  join.onclick = null;
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (!join.disabled) submit();
+  };
+  nearby.onchange = () => {
+    $("ssid").value = nearby.value;
+    $(nearby.value ? "pw" : "ssid").focus();
+  };
+  $("ssid").oninput = () => {
+    nearby.value = $("ssid").value;
+  };
+  scan.onclick = async () => {
+    if (working) return;
+    working = true;
+    const controls = [...panel.querySelectorAll("button")];
+    controls.forEach((b) => (b.disabled = true));
+    scan.textContent = "Scanning…";
+    report("Looking for nearby 2.4 GHz networks…");
+    try {
+      for (let i = 0; i < 40; i++) {
+        const r = demo
+          ? { networks: ["Demo Wi-Fi", "Workshop"] }
+          : await usb.api("networks");
+        if (r.scanning) {
+          await sleep(400);
+          continue;
+        }
+        nearby.replaceChildren(
+          new Option("Type a name manually", ""),
+          ...r.networks.map((n) => new Option(n, n)),
+        );
+        nearby.value = $("ssid").value;
+        if (nearby.selectedIndex < 0) nearby.selectedIndex = 0;
+        report(
+          r.networks.length
+            ? "Choose a network or enter its name below."
+            : "No networks found. Type a name or scan again.",
+        );
+        nearby.focus();
+        return;
+      }
+      report("Scan timed out. Enter a network name or retry.");
+    } catch {
+      report(
+        "Scan unavailable. Type the network name or update the XIAO to 1.9.10.",
+      );
+    } finally {
+      working = false;
+      controls.forEach((b) => (b.disabled = false));
+      scan.textContent = "Scan again";
+    }
+  };
   button(
     "Already connected? Get a pairing PIN",
     async () => {
@@ -413,12 +489,36 @@ function finish() {
     "Show a five-minute pairing PIN",
     async () => {
       report(
-        "Pairing PIN · " + (demo ? "123456" : await usb.api("invite", {})),
+        "Pairing PIN · " +
+          (demo ? "123456" : await usb.api("invite", new Uint8Array())),
       );
       setTimeout(() => report(""), 300000);
     },
     "text",
   );
+  if (!demo)
+    button(
+      "Save private Studio pairing file",
+      async () => {
+        const { cert, token } = await usb.api("studio");
+        check(
+          cert?.startsWith("-----BEGIN CERTIFICATE-----") &&
+            /^[0-9a-f]{64}$/.test(token),
+          "Update your XIAO with the 1.9.10 installer first.",
+        );
+        const link = document.createElement("a");
+        link.download = "studio.r4pair";
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ cert, token })]),
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        report(
+          "Keep this file private. Move it to private/studio.r4pair in the local Studio folder, then restart Studio.",
+        );
+      },
+      "text",
+    );
   button(
     demo ? "Exit demo" : "Disconnect USB session",
     async () => {

@@ -230,6 +230,24 @@ for address, body in ((0xD1B6, "nop\nnop"), (0xD22C, "bx lr\nnop")):
 for address in (0x4826, 0x64C8, 0x64D0, 0x64D8):
     patch(address, asm(address, "nop\nnop"), "remove blocking debug print")
 patch(0xAB20, bytes.fromhex("00e2"), "brightness success path", bytes.fromhex("60e7"))
+# Keep the service ABI fixed. The mixer calls known Thumb entry points.
+assert hashlib.sha256(out).hexdigest() == "27862d2d9f5df658a651c9bda7dd3ac98c0444c627261d1ad602c956e59b7e1f"
+TOOLCHAIN = Path(os.environ.get("MIX_BIN", TOOLCHAIN))
+run("gcc", "-Os", "-mthumb", "-mcpu=cortex-m4", "-ffreestanding", "-nostdlib",
+    "-Wl,-Ttext=0x54000,-e,initMix", SOURCE / "mix.c", "-o", "mix.elf")
+run("objcopy", "-O", "binary", "-j", ".text", "-j", ".rodata", "mix.elf", "mix.bin")
+mix = (OUTPUT / "mix.bin").read_bytes()
+assert len(mix) < 8192 and out[0x54000:0x56000] == b"\xff" * 8192
+patch(0x54000, mix, "native crossfade compositor")
+targets = {s[2]: int(s[0], 16) for line in run("nm", "mix.elf").splitlines()
+           if len(s := line.split()) == 3 and s[1] == "T"}
+for addr, name in [(0xd6b4, "readEnd"), (0x4a08, "clockMix"), (0x66d6, "initMix"),
+                   (0x5dac, "mix"), (0x650e, "boundary"), (0x6532, "boundary"), (0x5fc2, "boundary")]:
+    d = targets[name] - addr - 4
+    assert 0 < d < 2**21 and d % 2 == 0
+    op = 0xb800 if name == "mix" else 0xf800
+    patch(addr, struct.pack("<HH", 0xf000 | (d >> 12), op | ((d >> 1) & 2047)), name)
+patch(0x66f4, struct.pack("<I", targets["dispose"] | 1), "dispose")
 assert out[:0x4000] == base[:0x4000]
 assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
 (OUTPUT / "LEDC_v22_candidate.bin").write_bytes(out)
@@ -239,7 +257,7 @@ assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
             "state": "OFFLINE_UNVALIDATED",
             "base_sha256": hashlib.sha256(base).hexdigest(),
             "sha256": hashlib.sha256(out).hexdigest(),
-            "code_bytes": len(code),
+            "code_bytes": len(code)+len(mix),
             "patches": patches,
         },
         indent=2,
@@ -247,6 +265,6 @@ assert out[0x1C000:0x4E000] == base[0x1C000:0x4E000]
 )
 print(
     "Built LEDC v22",
-    len(code),
+    len(code)+len(mix),
     "bytes of compiled additions; original settings and bootloader preserved",
 )

@@ -14,7 +14,7 @@ extern "C" httpd_handle_t serve(esp_err_t (*)(httpd_req_t*),const char*,const ch
 #include "swd.h"
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
-#define VERSION "0.1.0-display"
+#define VERSION "1.9.10-display"
 Preferences prefs;
 SemaphoreHandle_t gate;
 esp_mqtt_client_handle_t mq=nullptr;
@@ -31,6 +31,8 @@ void log4(String msg){history[cursor++%24]=String(millis()/1000)+"s "+msg;Serial
 struct Guard{
  bool ok;
  Guard():ok(xSemaphoreTake(gate,pdMS_TO_TICKS(500))==pdTRUE){}
+ void drop(){if(ok){ok=false;xSemaphoreGive(gate);}}
+ void take(){if(!ok)ok=xSemaphoreTake(gate,portMAX_DELAY)==pdTRUE;}
  ~Guard(){if(ok)xSemaphoreGive(gate);}
 };
 struct Json{
@@ -42,11 +44,12 @@ struct Json{
  String str(const char*k){auto a=item(k);return cJSON_IsString(a)?String(a->valuestring):String();}
 };
 extern bool trial;
+namespace quick{extern volatile bool playing;extern int current;}
 String state(){
  char s[640];auto &l=link4;
  snprintf(s,sizeof s,"{\"version\":\"%s\",\"ip\":\"%s\",\"uptime\":%lu,\"free_heap\":%u,\"rssi\":%d,\"mqtt\":%s,\"mode\":%d,\"rx\":%d,\"tx\":%d,\"baud\":%d,\"dst\":%d,\"src\":%d,\"bytes\":%u,\"frames\":%u,\"timeouts\":%u,\"last_ack_ms_ago\":%ld,\"extended\":%s,\"slots\":%u,\"slot\":%d,\"brightness\":%d,\"seconds\":%d,\"cycling\":%s,\"playlist\":[",
  VERSION,(WiFi.isConnected()?WiFi.localIP():WiFi.softAPIP()).toString().c_str(),millis()/1000,ESP.getFreeHeap(),WiFi.RSSI(),connected?"true":"false",l.mode,l.rx,l.tx,l.baud,l.dst,l.src,l.bytes,l.frames,l.errors,l.last?long(millis()-l.last):-1L,l.ext?"true":"false",l.bitmap,l.slot,l.level,dwell,cycling?"true":"false");
- String v=s;for(int i=0;i<count4;i++){if(i)v+=',';v+=playlist[i];}return v+"],\"shuffle\":"+String(shuffle4?"true":"false")+",\"swd\":"+String(probe::active?"true":"false")+",\"station\":"+String(WiFi.isConnected()?"true":"false")+",\"joining\":"+String(trial?"true":"false")+"}";
+ String v=s;for(int i=0;i<count4;i++){if(i)v+=',';v+=playlist[i];}return v+"],\"quick\":"+String(quick::playing?"true":"false")+",\"savedLoop\":"+String(quick::current>=0?"true":"false")+",\"shuffle\":"+String(shuffle4?"true":"false")+",\"swd\":"+String(probe::active?"true":"false")+",\"station\":"+String(WiFi.isConnected()?"true":"false")+",\"joining\":"+String(trial?"true":"false")+"}";
 }
 void publish(const char *topic,String s){if(connected)esp_mqtt_client_publish(mq,topic,s.c_str(),s.length(),1,1);}
 void notify(){
@@ -55,10 +58,30 @@ void notify(){
  publish(available.c_str(),online?"online":"offline");
  if(online)publish(stateTopic.c_str(),String("{\"state\":\"")+(l.level>0?"ON":"OFF")+"\",\"brightness\":"+max(l.level,0)+",\"effect\":\""+effect(l.slot)+"\"}");
 }
+// GIF compositing belongs to the LEDC. Keep master brightness constant.
+uint32_t switches=0,switchMs=0,switchErrors=0;
+String fadeStats(){
+ struct Fast{Fast(){probe::burst=true;}~Fast(){probe::burst=false;}} fast;
+ j3::Session session;
+ uint32_t v[33]={};
+ if(probe::active||link4.mode!=3||!session.attach())return "{}";
+ for(unsigned i=0;i<33;i++){
+  if((i>=12&&i<=17)||i==21||i==26)continue;
+  if(!j3::read(0x20013f30+4*i,v[i]))return "{}";
+ }
+ if(v[0]!=0x58464d32)return "{}";
+ const char* names[]={"magic","frames","starts","done","blends","black","blocked","step","minSum","peak","errors","mixedChannels","","","","","","","studio","enter","leave","","firstUs","maxUs","blankOut","clockOK","","pending","entryUs","exitUs","loading","loadMax","loadFrames"};
+ String result="{";
+ for(int i=1;i<33;i++){if(!names[i][0])continue;if(i>1)result+=",";result+='"';result+=names[i];result+="\":";result+=v[i];}
+ return result+"}";
+}
 bool play(int i){
  auto &l=link4;
  if(i<0||i>31||!(l.bitmap&(1u<<i)))return false;
+ uint32_t then=millis();
  bool ok=l.ext?l.rpc(138,2,i):l.rpc(137,1,i);
+ switchMs=millis()-then;switches++;
+ if(!ok)switchErrors++;
  if(ok){l.slot=i;due=millis()+dwell*1000u;}
  return ok;
 }
@@ -187,7 +210,6 @@ bool gif(Request*r){
  l.rpc(138,3);cycling=false;if(ok)l.bitmap|=1u<<s;
  return ok;
 }
-
 bool joinTrial(Json&j);
 bool configure(String path,Json &j){
  if(path=="/api/playlist"){
@@ -206,6 +228,30 @@ bool configure(String path,Json &j){
  restartAt=millis()+1500;return true;
 }
 #include "pair.h"
+#include "live.h"
+#include "quick.h"
+#include "scan.h"
+// Continue advancing the outgoing loop until the decoder publishes readiness.
+void finishSwitch(){
+ if(quick::playing&&live::nativeMix&&link4.level){
+  uint32_t t=millis();
+  while(millis()-t<1800){
+   bool ready=false;
+   {
+    struct Fast{Fast(){probe::burst=true;}~Fast(){probe::burst=false;}} fast;
+    j3::Session s;uint32_t id;
+    ready=s.attach()&&j3::read(0x20013fa8,id)&&id==2;
+   }
+   if(ready)break;
+   quick::tick();delay(2);
+  }
+ }
+ quick::stop();
+ if(live::nativeMix){
+  j3::Session s;uint32_t zero=0;
+  if(s.attach()&&live::match(live::mem,0)&&live::match(0x20013fa8,2))j3::write(0x20013fa8,&zero,1);
+ }
+}
 esp_err_t dispatch(Request*r,bool local=false){
  String path=r->uri;
  if(path=="/"&&r->method==HTTP_GET)return send4(r,ui,"200 OK","text/html; charset=utf-8");
@@ -218,12 +264,14 @@ esp_err_t dispatch(Request*r,bool local=false){
    String origin=header(r,"Origin");
    if(httpd_req_get_hdr_value_len(r->web,"Origin")&&origin!="https://"+header(r,"Host"))return send4(r,"Forbidden","403 Forbidden");
   }
-  admin=admin||trustedBrowser(r);
+  bool studio=auth==String("Bearer ")+agent && !local;
+  admin=admin||trustedBrowser(r)||(studio&&(path=="/api/live"||path=="/api/loop"||path=="/api/gif"||path=="/api/perf"||path=="/api/fades"));
   if(path=="/api/pair"||path=="/api/invite"||path=="/api/forget")return pairing(r,admin);
   if(!admin&&auth!=String("Bearer ")+agent && (auth.length()||!WiFi.isConnected()||(path!="/api/status"&&!(path=="/api/control"&&r->method==HTTP_POST&&header(r,"Content-Type")=="application/json"))))
    return send4(r,"Pair to continue","401 Unauthorized","text/plain");
  }
  if(r->method==HTTP_GET){
+  if(path=="/api/networks"&&admin)return scanNetworks4(r);
   if(path=="/api/network"&&!r->web){
    Json network("{}");
    cJSON_AddBoolToObject(network.j,"joining",trial);
@@ -234,7 +282,29 @@ esp_err_t dispatch(Request*r,bool local=false){
    if(!json)return ESP_FAIL;
    String result=json;cJSON_free(json);return send4(r,result);
   }
-  if(path=="/api/device"&&!r->web)return send4(r,String("{\"host\":\"")+networkName+"\"}");
+  if(path=="/api/device"&&!r->web)return send4(r,String("{\"version\":\"" VERSION "\",\"host\":\"")+networkName+"\"}");
+  if(path=="/api/studio"&&!r->web){
+   Json credentials("{}");
+   cJSON_AddStringToObject(credentials.j,"cert",certPEM);
+   cJSON_AddStringToObject(credentials.j,"token",agent);
+   char *json=cJSON_PrintUnformatted(credentials.j);
+   if(!json)return ESP_FAIL;
+   String result=json;cJSON_free(json);return send4(r,result);
+  }
+  if(path=="/api/saved"&&admin&&r->web&&quick::current>=0){
+   uint32_t header[]={quick::h.count,quick::h.ms};
+   httpd_resp_set_type(r->web,"application/octet-stream");
+   if(httpd_resp_send_chunk(r->web,(char*)header,8)!=ESP_OK)return ESP_FAIL;
+   uint8_t row[533];
+   for(unsigned i=0;i<quick::h.count;i++){
+    if(esp_partition_read(quick::part,quick::current*quick::bank+sizeof(quick::h)+533*i,row,sizeof row)||httpd_resp_send_chunk(r->web,(char*)row,sizeof row)!=ESP_OK)return ESP_FAIL;
+    quick::tick();
+   }
+   return httpd_resp_send_chunk(r->web,nullptr,0);
+  }
+  if(path=="/api/fades"&&admin&&!probe::active)return send4(r,fadeStats());
+  if(path=="/api/perf"&&admin)return send4(r,String("{\"firstAckMs\":")+quick::firstAckMs+",\"count\":"+quick::h.count+",\"ms\":"+quick::h.ms+",\"bank\":"+quick::current+",\"crc\":"+quick::h.crc+",\"reused\":"+quick::reused+",\"switches\":"+switches+",\"switchMs\":"+switchMs+",\"switchErrors\":"+switchErrors+"}");
+  if(path=="/api/live"&&admin)return send4(r,live::status());
   if(path=="/api/admin"&&admin)return send4(r,"{}");
   if(path=="/api/status")return send4(r,state());
   if(path=="/api/logs"){
@@ -244,6 +314,54 @@ esp_err_t dispatch(Request*r,bool local=false){
  }
  if(r->method!=HTTP_POST||(!admin&&path!="/api/control"))return send4(r,"Forbidden","403 Forbidden","text/plain");
  probe::expire();
+ if(quick::saving)return send4(r,"Save in progress","409 Conflict","text/plain");
+ if(path=="/api/loop"&&admin){
+  uint32_t t=millis();
+  quick::saving=true;
+  bool ok=r->content_len==0?quick::run():quick::save(r,g);
+  quick::saving=false;
+  log4(String("loop ")+r->content_len+" bytes "+(millis()-t)+" ms "+(ok?"OK":"failed"));
+  return ok?send4(r,"{\"ok\":true}"):send4(r,"Loop unavailable","409 Conflict");
+ }
+ if(path=="/api/metrics/reset"&&admin){live::resetStats();return send4(r,"{}");}
+ if(path=="/api/live"&&admin){
+  uint8_t op;
+  if(r->content_len!=1||!recvAll(r,&op,1))return send4(r,"Invalid","400 Bad Request");
+  if(!op){
+   live::waiting=false;
+   if(quick::paused){quick::run();}else if(!quick::playing)live::stop();
+   return send4(r,live::status());
+  }
+  if(quick::playing){
+   live::waiting=true;live::waitSince=millis();
+   for(auto&k:live::key)k=esp_random();
+  }else if(!live::begin())return send4(r,"Unavailable","409 Conflict");
+  live::listen();
+  char token[33];for(int i=0;i<16;i++)sprintf(token+2*i,"%02x",((uint8_t*)live::key)[i]);
+  return send4(r,String("{\"key\":\"")+token+"\"}");
+ }
+ char pending[1025]={};
+ bool resumeLoop=quick::playing&&path=="/api/control";
+ if(resumeLoop){
+  if(!r->content_len||r->content_len>=sizeof pending||!recvAll(r,(uint8_t*)pending,r->content_len))return ESP_FAIL;
+  Json j(pending);
+  String cmd=j.str("cmd");
+  // Queue the target before releasing Studio so the dormant GIF never flashes.
+  if(live::nativeMix&&(cmd=="play"||cmd=="cycle"||cmd=="next"||cmd=="resume"||(cmd=="light"&&j.str("effect").length()))){
+   quick::tick();
+   bool ok=action(j);
+   if(ok){finishSwitch();notify();}
+   return ok?send4(r,"{\"ok\":true}"):send4(r,"Control failed","409 Conflict");
+  }
+  if(cmd=="probe"||cmd=="brightness"||cmd=="on"||(cmd=="light"&&!j.str("effect").length()&&j.str("state")!="OFF"&&j.num("brightness")>0)){
+   bool ok=action(j);
+   if(!link4.level)quick::stop();
+   if(ok)notify();
+   return ok?send4(r,"{\"ok\":true}"):send4(r,"Control failed","409 Conflict");
+  }
+ }
+ if(quick::playing||quick::paused){quick::stop();delay(30);}
+ if(live::running)live::stop();
  if(path=="/api/swd"){
   if(r->web)return send4(r,"USB only","403 Forbidden");
   static uint8_t data[1024],reply[512];
@@ -269,11 +387,12 @@ esp_err_t dispatch(Request*r,bool local=false){
  if(path=="/api/ota")ok=ota(r);
  else if(path=="/api/gif")ok=gif(r);
  else{
-  char body[1025]={};
-  if(!r->content_len||r->content_len>=sizeof body||!recvAll(r,(uint8_t*)body,r->content_len))return ESP_FAIL;
-  Json j(body);
+  if(!resumeLoop&&(!r->content_len||r->content_len>=sizeof pending||!recvAll(r,(uint8_t*)pending,r->content_len)))return ESP_FAIL;
+  Json j(pending);
+
   if(cJSON_IsObject(j.j))ok=path=="/api/control"?action(j):path=="/api/wifi"?joinTrial(j):configure(path,j);
  }
+
  log4(String(path=="/api/ota"||path=="/api/gif"||path=="/api/control"?path:String("configuration"))+(ok?" OK":" rejected or no ACK"));
  if(ok&&path=="/api/control")notify();
  if(ok)return send4(r,"{\"ok\":true}");
@@ -309,13 +428,13 @@ bool selfCheck(IPAddress ip,const char *auth,int expected,const char *path){
  local.printf("GET %s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\nConnection: close\r\n\r\n",path,device,auth);
  String line=local.readStringUntil('\n');while(local.available())local.read();local.stop();return line.startsWith(String("HTTP/1.1 ")+expected);
 }
-
 #include "usb_dap.h"
 #include "provision.h"
 void setup(){
  Serial.setRxBufferSize(4096);Serial.setTxBufferSize(8192);Serial.setTxTimeoutMs(750);Serial.setTimeout(3000);Serial.begin(115200);delay(900);
  probe::release();
  gate=xSemaphoreCreateMutex();commands=xQueueCreate(4,sizeof(Msg));
+ quick::init();
  if(!loadIdentity()){while(true){Serial.println("R4USB IDENTITY_ERROR");delay(2000);}}
  prefs.begin("r4display",false);auto&l=link4;
  l.mode=prefs.getInt("mode",3);l.rx=prefs.getInt("rx",4);l.tx=prefs.getInt("tx",5);l.baud=prefs.getInt("baud",115200);
@@ -323,7 +442,7 @@ void setup(){
  dwell=prefs.getInt("seconds",20);count4=prefs.getBytesLength("order");
  if(count4>0&&count4<=32)prefs.getBytes("order",playlist,count4);
  else count4=0;
- WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setHostname(device);
+ WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.setHostname(device);WiFi.setSleep(false);
  String s=prefs.getString("ssid","");
  if(s.length()){WiFi.setAutoReconnect(true);WiFi.begin(s.c_str(),prefs.getString("pass","").c_str());}
  else hotspot();
@@ -333,10 +452,12 @@ void setup(){
  if(!serve_lights(lights))log4("HTTP unavailable");
 }
 void loop(){
+ static bool priority=false;
+ if(priority!=live::running){priority=live::running;vTaskPrioritySet(nullptr,priority?6:1);}
  static bool joined=false,announced=false;
  static uint32_t disconnected=0,poll=0,heartbeat=0;
  if(restartAt&&int32_t(millis()-restartAt)>=0)ESP.restart();
- delay(3);
+ delay(1);
  static uint32_t lastTest=0;
  if(!probe::active&&!tested&&(ap||WiFi.isConnected())&&millis()-lastTest>3500){
   lastTest=millis();
@@ -349,6 +470,19 @@ void loop(){
  usbPoll();
  Guard g;if(!g.ok)return;
  probe::expire();
+ if(quick::playing&&live::waiting){
+  if(millis()-live::waitSince>3000)live::waiting=false;
+  else if(live::tick()){quick::playing=false;quick::paused=true;return;}
+ }
+ if(live::running&&!quick::playing){
+  live::tick();
+  if(live::drained){
+   live::drained=false;
+   if(quick::paused)quick::run();else live::stop();
+  }
+  return;
+ }
+ if(quick::paused){quick::paused=false;quick::run();return;}
  if(WiFi.isConnected()){
   if(!joined){
    joined=true;log4("LAN "+WiFi.localIP().toString());
@@ -363,8 +497,11 @@ void loop(){
  for(int i=0;i<5&&l.incoming();i++);
  if(connected&&!announced){discovery();announced=true;}
  if(!connected)announced=false;
+ if(quick::playing){quick::tick();if(millis()-live::stamp>3500){quick::stop();log4("Loop lost LEDC");}else if(live::shown)l.last=millis();if(quick::saving||!uxQueueMessagesWaiting(commands))return;else if(!live::nativeMix){quick::stop();delay(30);}}
+ if(quick::saving)return;
  Msg m;
- if(!probe::active&&xQueueReceive(commands,&m,0)){Json j(m.data);if(cJSON_IsObject(j.j)&&!j.item("cmd")){cJSON_AddStringToObject(j.j,"cmd","light");log4(action(j)?"MQTT ACK":"MQTT failed");notify();}}
+ if(!probe::active&&xQueueReceive(commands,&m,0)){Json j(m.data);if(cJSON_IsObject(j.j)&&!j.item("cmd")){cJSON_AddStringToObject(j.j,"cmd","light");bool ok=action(j);if(ok&&quick::playing&&(!l.level||j.str("effect").length()))finishSwitch();log4(ok?"MQTT ACK":"MQTT failed");notify();}}
+ if(quick::playing)return;
  if(!probe::active&&cycling&&int32_t(millis()-due)>=0){
   int i=nextIndex();
   if(play(playlist[i]))index4=i;else {cycling=false;log4("Playlist stopped, no ACK");}notify();

@@ -157,7 +157,10 @@ function media(l) {
 function textMap(l) {
   const key = "text:" + l.text;
   if (memo.has(key)) return memo.get(key);
-  const c = document.createElement("canvas"),
+  const c =
+      typeof document === "undefined"
+        ? new OffscreenCanvas(1, 1)
+        : document.createElement("canvas"),
     ctx = c.getContext("2d", { willReadFrequently: true });
   c.width = 12 * Math.max(1, l.text.length) + 20;
   c.height = 13;

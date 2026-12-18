@@ -41,6 +41,12 @@ const html = fs
         if (path === "/")
           return r.fulfill({ contentType: "text/html", body: html });
         if (path === "/api/pair") paired = req.postData() === "123456";
+        if (path === "/api/networks")
+          return r.fulfill({ json: { networks: ["Demo café", "Other"] } });
+        if (path === "/api/wifi") {
+          assert.equal(JSON.parse(req.postData()).ssid, "Demo café");
+          return r.fulfill({ json: { ok: true } });
+        }
         if (path === "/api/control") {
           let j = JSON.parse(req.postData());
           calls.push(j);
@@ -87,6 +93,14 @@ const html = fs
       await p.click("#pairing .go");
       await p.waitForSelector("#asset");
       assert(paired);
+      await p.click("#wifi4 summary");
+      await p.click("#scanButton");
+      await p.selectOption("#networks", "Demo café");
+      assert.equal(await p.inputValue("#ssid"), "Demo café");
+      await p.fill("#pw", "test-only");
+      const sent = p.waitForRequest((r) => r.url().endsWith("/api/wifi"));
+      await p.press("#pw", "Enter");
+      await sent;
       assert.deepEqual(errors, []);
       console.log(width, "passed");
       await p.close();

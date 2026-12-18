@@ -1,6 +1,7 @@
 #pragma once
 // Single-packet CMSIS-DAP SWD subset. All calls serialized by the portal gate.
 #include <driver/gpio.h>
+#include <soc/gpio_reg.h>
 namespace probe {
 constexpr gpio_num_t io=GPIO_NUM_4, clk=GPIO_NUM_5, rst=GPIO_NUM_6;
 bool active=false;
@@ -16,14 +17,34 @@ void drive(bool high){
  gpio_set_direction(io,GPIO_MODE_INPUT_OUTPUT);
 }
 void listen(){gpio_set_direction(io,GPIO_MODE_INPUT);}
-void out(uint32_t v,int n){
+// Only speed up the verified RAM frame data phase, never command or flash operations.
+bool burst=false;
+static inline void settle(){asm volatile(".rept 14; nop; .endr" ::: "memory");}
+void IRAM_ATTR out(uint32_t v,int n){
+ if(burst){
+  while(n--){
+   REG_WRITE(GPIO_OUT_W1TC_REG,1u<<clk);
+   REG_WRITE(GPIO_OUT_W1TS_REG,(v&1)<<io);
+   REG_WRITE(GPIO_OUT_W1TC_REG,((~v)&1)<<io);
+   v>>=1;settle();REG_WRITE(GPIO_OUT_W1TS_REG,1u<<clk);settle();
+  }
+  return;
+ }
  while(n--){
   gpio_set_level(clk,0);gpio_set_level(io,v&1);v>>=1;
   delayMicroseconds(halfUs);gpio_set_level(clk,1);delayMicroseconds(halfUs);
  }
 }
-uint32_t in(int n){
+uint32_t IRAM_ATTR in(int n){
  uint32_t v=0;
+ if(burst){
+  for(int i=0;i<n;i++){
+   REG_WRITE(GPIO_OUT_W1TC_REG,1u<<clk);settle();
+   v|=((REG_READ(GPIO_IN_REG)>>io)&1u)<<i;
+   REG_WRITE(GPIO_OUT_W1TS_REG,1u<<clk);settle();
+  }
+  return v;
+ }
  for(int i=0;i<n;i++){
   gpio_set_level(clk,0);delayMicroseconds(halfUs);
   v|=uint32_t(gpio_get_level(io))<<i;

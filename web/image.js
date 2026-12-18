@@ -15,7 +15,9 @@ const profiles = {
     "Stock v23",
   "5a5ba49670beb06c9e51aecd5c1bf527bdfbcbae945a5cf5b958ad3099cf5bb5":
     "Stock v22",
-  "0f2e22c71388a46040baf2cfd670399122dca98d7e8da613066367bd7dcf10a4": "Display",
+  "0f2e22c71388a46040baf2cfd670399122dca98d7e8da613066367bd7dcf10a4":
+    "Display 0.1",
+  "3b87dee6868a3b08659c60554c2e67f3faa050b303128b678b21f9034ef9fcdb": "Display",
   "3cd29b0e6ee2bfd167bede47c112768a9bfe16cf4254b33a71771f2e73afed7e":
     "Autoplay",
 };
@@ -50,7 +52,7 @@ export async function prepare(old, base, delta) {
   for (const [offset, bytes] of delta) out.set(bytes, offset);
   check(
     (await hash(out)) ===
-      "27862d2d9f5df658a651c9bda7dd3ac98c0444c627261d1ad602c956e59b7e1f",
+      "2f5b08deec025497ac12ffd9bd6c4567f5d3097cf964041d9bb35ab219fa2fbb",
     "Companion verification failed.",
   );
   if (type === "Stock v23") {
