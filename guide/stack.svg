@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 445" font-family="Arial,sans-serif" fill="#e1edf0">
+<rect width="980" height="445" fill="#111a23" rx="18"/>
+<text x="28" y="44" font-size="25" font-weight="bold">Access order   /   schematic, hardware varies</text>
+<g stroke="#8aa2ad" stroke-width="2"><path fill="#273845" d="M59 129L96 91H365L411 129 367 147H93Z"/><path d="M68 243L370 243 418 284H112Z" fill="#273845"/><path fill="#213e43" d="M54 310H377L437 366H108Z"/><path d="M125 180H286L309 196 285 221H125Z" fill="#40545e"/><rect x="138" y="187" width="45" height="24" fill="#bac7cc"/><rect x="124" y="211" width="27" height="10" fill="#ffd480"/><rect x="266" y="192" width="25" height="11" fill="#0a1118"/></g>
+<path d="M103 257L33 224V304L122 336M317 258L445 199V283L357 329" fill="none" stroke="#45525e" stroke-width="12"/>
+<path d="M318 219V157m-9 12 9-12 9 12M230 126V69m-9 12 9-12 9 12" stroke="#65edc4" stroke-width="4" fill="none"/>
+<g font-size="20"><text x="464" y="101" fill="#65edc4">01   Shell and spine</text><text x="464" y="130">Lift a few millimeters. Look for tethers.</text>
+<text x="464" y="183" fill="#65edc4">02   LED controller</text><text x="464" y="212">Find microSD and J3. Leave J2 seated if possible.</text>
+<text x="464" y="264" fill="#65edc4">03   Other modules and standoffs</text><text x="464" y="293">Label leads before moving anything in the way.</text>
+<text x="464" y="345" fill="#65edc4">04   Power distribution board (PDB)</text><text x="464" y="374">Retain the LED supply and lighting harnesses.</text></g>
+<text x="30" y="417" fill="#f5ca82" font-size="18">Power disconnected • props removed • no leverage against the microSD socket or connectors</text></svg>

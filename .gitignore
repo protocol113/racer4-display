@@ -1,0 +1,14 @@
+**/private/
+**/.pio/
+**/build/
+**/__pycache__/
+*.bin
+*.uf2
+*.pem
+*.token
+*.log
+.env*
+.DS_Store
+node_modules/
+*.r4backup
+*.key

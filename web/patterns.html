@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Racer4 Display · LED pattern viewer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="build/viewer.js"></script>
+  </head>
+  <body class="viewer">
+    <header>
+      <div class="brand">RACER<i>4</i> <span>Display</span></div>
+      <a href="studio.html">Animation studio ↗</a>
+    </header>
+    <main>
+      <section id="stage" class="art">
+        <div class="row">
+          <small>LED PATTERN VIEWER</small><span id="percent">100%</span>
+        </div>
+        <img id="silhouette" src="assets/Racer4.svg" alt="Racer4 in flight" />
+        <div>
+          <h1 id="fx">Eclipse</h1>
+          <div class="row">
+            <button id="play">Pause</button
+            ><input
+              aria-label="Frame"
+              type="range"
+              id="seek"
+              min="0"
+              max="0"
+              value="0"
+            /><output id="count"></output>
+          </div>
+        </div>
+      </section>
+      <section class="settings">
+        <h2>Preview a pattern</h2>
+        <p>
+          Drop a 42 × 13 GIF onto the drone or choose one from your computer.
+        </p>
+        <button class="primary" id="open">Open GIF</button
+        ><input type="file" accept="image/gif,.gif" id="choose" hidden />
+        <div id="error" role="alert"></div>
+        <label for="library">Built-in patterns</label>
+        <div class="row">
+          <select id="library">
+            <option value="" disabled>Custom GIF</option></select
+          ><button id="change" aria-label="Next effect">Next →</button>
+        </div>
+        <label for="mapping">Spine layout</label
+        ><select id="mapping">
+          <option value="race">Race · 25 rows</option>
+          <option value="full">Full grid · 39 rows</option>
+        </select>
+        <label for="brightness">Preview brightness</label
+        ><input id="brightness" type="range" min="0" max="100" value="100" />
+        <div class="row">
+          <small>SOURCE GIF</small><span id="duration"></span>
+        </div>
+        <canvas id="source" width="42" height="13"></canvas>
+      </section>
+    </main>
+    <footer>
+      Local preview only. Your GIF stays in the browser and the drone is
+      unchanged.
+    </footer>
+  </body>
+</html>

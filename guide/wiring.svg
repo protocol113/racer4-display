@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 616" font-family="Arial,sans-serif" fill="#e8f1f4">
+<rect width="1040" height="616" rx="20" fill="#101922"/>
+<text x="34" y="51" font-size="30" font-weight="bold">J3 harness   /   V8 LEDC to XIAO ESP32-C3</text>
+<text x="34" y="84" font-size="19">View both boards from above. Trace each conductor with a meter. Colors are examples.</text>
+<rect x="42" y="122" width="256" height="384" rx="26" fill="#263741" stroke="#81919a"/>
+<circle cx="126" cy="156" r="20" fill="#101922"/><circle cx="124" cy="472" r="20" fill="#101922"/>
+<rect x="52" y="195" width="134" height="134" rx="6" fill="#aebbc3"/><text x="76" y="267" fill="#14232b" font-size="20">microSD</text>
+<text x="202" y="148" font-size="16">J2</text><rect x="242" y="143" width="28" height="77" fill="#0b1218" stroke="#dda"/>
+<text x="52" y="360" font-size="19">J3</text><circle cx="103" cy="357" r="5" fill="white"/>
+<rect x="36" y="370" width="64" height="80" fill="#ffdc87"/>
+<g font-size="16" fill="#eee"><text x="118" y="379">1   rail</text><text x="118" y="397">2   GND</text><text x="118" y="415">3   RESET</text><text x="118" y="433">4   SWCLK</text><text x="118" y="451">5   SWDIO</text></g>
+<g stroke="#e7cf95" stroke-width="6"><path d="M99 374h14m-14 18h14m-14 18h14m-14 18h14m-14 18h14"/></g>
+<rect x="715" y="147" width="264" height="355" rx="19" fill="#203c42" stroke="#82979b"/>
+<rect x="798" y="117" width="100" height="75" rx="8" fill="#acb9bf"/><text x="816" y="160" font-size="18" fill="#121920">USB-C</text>
+<path d="M728 202V490M965 202V490" stroke="#f9cd72" stroke-width="22" stroke-dasharray="22 22"/>
+<g font-size="17"><text x="750" y="219">D0</text><text x="750" y="263">D1</text><text x="750" y="307">D2</text><text x="750" y="351">D3</text><text x="750" y="395">D4</text><text x="750" y="439">D5</text><text x="750" y="483">D6</text>
+<text x="921" y="219">5V</text><text x="902" y="263">GND</text><text x="906" y="307">3V3</text><text x="906" y="351">D10</text><text x="915" y="395">D9</text><text x="915" y="439">D8</text><text x="915" y="483">D7</text></g>
+<g fill="none" stroke-width="6" stroke-linecap="round"><path stroke="#ff9945" d="M237 374H331V176H421"/><path stroke="#dce6eb" stroke-width="10" d="M237 392H356V228H662V106H1011V257H965"/><path stroke="#050607" d="M237 392H356V228H662V106H1011V257H965"/>
+<path stroke="#cb95ff" d="M237 410H680L704 389H728"/><path stroke="#54acff" d="M237 428H650L695 345H728"/><path stroke="#5ee7b7" d="M237 446H619L684 301H728"/></g>
+<path d="M407 176h21" stroke="#b5c3cd" stroke-width="14"/><g font-size="17"><text x="443" y="181">Insulate separately</text><text x="401" y="254">Ground to right side</text><text x="386" y="316" fill="#5ee7b7">5   Data → D2</text><text x="386" y="345" fill="#54acff">4   Clock → D3</text><text x="386" y="375" fill="#cb95ff">3   Reset → D4</text></g>
+<text x="39" y="546" font-size="20">Solder to the four named pads. Route wires separately. Crossings have no junctions.</text>
+<text x="39" y="582" font-size="19" fill="#ffd294">Leave 5V and 3V3 empty. USB-C powers the XIAO. The original PDB powers the LEDC.</text></svg>
