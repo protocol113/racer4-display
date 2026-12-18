@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Racer4 · Motion Studio</title>
+    <link rel="icon" href="assets/Eclipse.gif" />
+    <link rel="stylesheet" href="studio.css" />
+    <script type="module" src="build/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <b>RACER<i>4</i> <span>Studio</span></b
+      ><button id="files">Project ▾</button
+      ><input id="title" aria-label="Project title" maxlength="52" /><small
+        id="saved"
+      ></small>
+      <div class="flex"></div>
+      <button id="undo" title="Undo">↶</button
+      ><button id="redo" title="Redo">↷</button><button id="help">?</button
+      ><button class="green" id="export">Export ↗</button>
+    </header>
+    <main>
+      <aside class="library">
+        <div class="tabs">
+          <button data-tab="Effects">Effects</button
+          ><button data-tab="Scenes">Scenes</button
+          ><button data-tab="Media">Media</button>
+        </div>
+        <div id="shelf"></div>
+      </aside>
+      <section id="stage">
+        <div class="row upper">
+          <small><i>●</i> LIVE PREVIEW</small
+          ><select id="view" aria-label="View">
+            <option>Flight</option>
+            <option>Overhead</option>
+            <option>Underside</option></select
+          ><select id="map" aria-label="Spine layout">
+            <option>Race · 25</option>
+            <option>Full · 39</option>
+          </select>
+        </div>
+        <div id="art"></div>
+        <div id="paintTools" hidden>
+          <input id="ink" type="color" value="#ff267a" /><select id="brush">
+            <option>Pen</option>
+            <option>Erase</option>
+            <option>Pick</option>
+            <option>Fill</option></select
+          ><label><input type="checkbox" id="mirrorInk" /> Mirror</label
+          ><button id="clear">Clear</button>
+        </div>
+        <div id="strip">
+          <canvas id="grid" width="420" height="130"></canvas>
+          <div>
+            <small>LED MAP</small>
+            <div>42 × 13</div>
+            <button id="draw">✎ Paint</button>
+          </div>
+        </div>
+      </section>
+      <aside class="inspect"><div id="inspector"></div></aside>
+      <section id="timeline">
+        <div class="row transport">
+          <button id="first" title="Start">|◀</button
+          ><button id="play" class="green">Play</button
+          ><button id="step" title="Next frame">▶|</button
+          ><output id="clock"></output>
+          <div class="flex"></div>
+          <label
+            >Loop
+            <input id="duration" type="number" min="1" max="12" step=".1" />
+            s</label
+          ><select id="fps" aria-label="Frame rate"></select
+          ><label
+            >Master <input id="master" type="range" min="0" max="100" /><output
+              id="pct"
+            ></output
+          ></label>
+        </div>
+        <div id="tracks"></div>
+      </section>
+    </main>
+    <dialog id="modal">
+      <button id="close" aria-label="Close">×</button>
+      <div id="content"></div>
+    </dialog>
+    <input id="file" type="file" hidden />
+    <div id="toast" role="status"></div>
+  </body>
+</html>

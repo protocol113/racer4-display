@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Racer4 Display · Installer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="build/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">RACER<i>4</i> <span>Display</span></div>
+      <a
+        style="color: inherit"
+        href="https://github.com/protocol113/racer4-display/blob/main/INSTALL.md"
+        target="_blank"
+        rel="noopener"
+        >Install guide</a
+      ><button id="demo">Try the demo</button>
+    </header>
+    <main>
+      <section class="art">
+        <a
+          class="pattern-link"
+          href="studio.html"
+          target="_blank"
+          rel="noopener"
+          >Animation studio ↗</a
+        >
+        <img id="silhouette" src="assets/Racer4.svg" alt="Racer4 approaching" />
+        <div class="caption">
+          <div>
+            <small>LIGHT PREVIEW</small><strong id="fx">Eclipse</strong>
+          </div>
+          <button id="change" aria-label="Next effect">Next effect →</button>
+        </div>
+      </section>
+      <section class="setup">
+        <div id="banner" hidden>DEMO · No hardware changes</div>
+        <nav aria-label="Setup progress"></nav>
+        <div id="panel"></div>
+        <div id="status" role="status"></div>
+        <progress hidden max="1" value="0"></progress>
+      </section>
+    </main>
+    <footer>
+      Private test build · XIAO ESP32-C3 + V8 LED board
+      <button id="help">Connection help</button>
+    </footer>
+    <dialog>
+      <h2>Connection help</h2>
+      <p>
+        Use desktop Chrome or Edge and a data-capable USB cable. Close any
+        serial monitor. For a blank XIAO, hold BOOT while tapping RESET, then
+        release BOOT. Select the Espressif USB device.
+      </p>
+      <p>
+        If the bridge is installed, reconnect it without BOOT. Use “Already
+        installed” to avoid erasing its settings. If an LED write stopped, keep
+        the backup and power connected. Use the recovery option with the same
+        board.
+      </p>
+      <button id="close">Close</button>
+    </dialog>
+  </body>
+</html>
