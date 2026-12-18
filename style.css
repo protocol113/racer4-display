@@ -4,12 +4,12 @@
 body {
   margin: 0 auto;
   width: min(1120px, 92%);
-  background: #0c1012;
+  background: #090a0e;
   color: #f4f7f7;
   font:
     16px/1.55 system-ui,
     sans-serif;
-  --lime: #beff72;
+  --accent: #ff6573;
   --muted: #b1babe;
 }
 header,
@@ -32,7 +32,7 @@ header {
   font-weight: 1000;
 }
 .brand i {
-  color: var(--lime);
+  color: var(--accent);
 }
 .brand span {
   font-weight: 440;
@@ -47,7 +47,7 @@ a {
   cursor: pointer;
   background: none;
   border: 1px solid #485154;
-  border-radius: 11px;
+  border-radius: 5px;
   padding: 10px 16px;
   text-decoration: none;
   font-size: 14px;
@@ -55,11 +55,11 @@ a {
 }
 button:hover,
 a:hover {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .primary {
-  background: var(--lime);
-  color: #101609;
+  background: #d4112a;
+  color: white;
   border: 0;
   display: block;
   width: 100%;
@@ -82,8 +82,8 @@ main {
   grid-template-columns: 46% 54%;
   min-height: 610px;
   border: 1px solid #354044;
-  background: #151a1d;
-  border-radius: 26px;
+  background: #15161c;
+  border-radius: 10px;
   overflow: hidden;
 }
 .art {
@@ -92,9 +92,9 @@ main {
   flex-direction: column;
   justify-content: space-between;
   background:
-    radial-gradient(ellipse at center, #23434b70, transparent 69%),
-    radial-gradient(#354144 1px, transparent 1px) 0 0/19px 19px,
-    #101719;
+    radial-gradient(ellipse at center, #68112755, transparent 69%),
+    radial-gradient(#34313c 1px, transparent 1px) 0 0/19px 19px,
+    #0d0f15;
   padding: 34px;
 }
 .label,
@@ -136,8 +136,8 @@ nav span {
 }
 nav .current,
 nav .done {
-  border-color: var(--lime);
-  color: var(--lime);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 h1 {
   font-size: clamp(31px, 3vw, 44px);
@@ -163,11 +163,11 @@ li:before {
   content: "✓";
   position: absolute;
   left: 0;
-  color: var(--lime);
+  color: var(--accent);
 }
 #status {
   font-size: 14px;
-  color: var(--lime);
+  color: var(--accent);
   overflow-wrap: anywhere;
   margin-top: 12px;
 }
@@ -195,14 +195,14 @@ label {
   margin: 14px 0;
 }
 input[type="checkbox"] {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
   width: 18px;
   height: 18px;
   vertical-align: middle;
 }
 progress {
   width: 100%;
-  accent-color: var(--lime);
+  accent-color: var(--accent);
 }
 footer {
   font-size: 13px;
@@ -236,7 +236,7 @@ td {
   border-bottom: 1px solid #3d474c;
 }
 code {
-  color: var(--lime);
+  color: var(--accent);
 }
 @media (max-width: 780px) {
   main {
@@ -293,7 +293,7 @@ code {
 }
 .pattern-link {
   align-self: flex-start;
-  color: var(--lime);
+  color: var(--accent);
   background: #121a1c;
 }
 .viewer main {
@@ -330,7 +330,7 @@ code {
 .viewer select {
   font: inherit;
   color: white;
-  background: #101719;
+  background: #0d0f15;
   padding: 10px;
   border: 1px solid #485154;
   border-radius: 9px;
@@ -348,7 +348,7 @@ code {
   color: #cbd4d9;
 }
 .viewer input[type="range"] {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
   padding: 0;
   margin: 9px 0;
   min-width: 0;
@@ -377,7 +377,7 @@ code {
   background: black;
 }
 .viewer .drag {
-  outline: 2px dashed var(--lime);
+  outline: 2px dashed var(--accent);
   outline-offset: -10px;
 }
 @media (max-width: 780px) {
@@ -406,4 +406,83 @@ code {
     margin: 0 0 8px;
     font-size: 22px;
   }
+}
+
+.brand::before,
+header b::before {
+  content: "";
+  display: inline-block;
+  transform: skew(-18deg);
+  width: 12px;
+  height: 18px;
+  margin-right: 9px;
+  background: #ff253b;
+}
+header {
+  border-top: 3px solid #ff253b;
+}
+h1 {
+  font-weight: 900;
+  font-style: italic;
+}
+.primary {
+  font-weight: 750;
+  border-radius: 4px;
+}
+.primary:hover {
+  background: #e51530;
+}
+.scanRow {
+  display: flex;
+  gap: 8px;
+}
+.scanRow select {
+  flex: 1;
+  min-width: 0;
+  color: white;
+  background: #101116;
+  border: 1px solid #545e63;
+  border-radius: 5px;
+  padding: 8px;
+  font: inherit;
+}
+.scanRow button {
+  font-weight: 650;
+  color: #fff;
+}
+main.wiring {
+  display: block;
+}
+.wiring .art {
+  display: none;
+}
+.wiring .setup {
+  padding: 22px clamp(15px, 3vw, 36px);
+}
+.wiring nav {
+  margin-bottom: 16px;
+}
+.wiring h1 {
+  margin-bottom: 8px;
+}
+.wiring p {
+  margin: 8px 0;
+}
+.harness {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  font-weight: 650;
+}
+.harness img {
+  display: block;
+  width: 100%;
+}
+.harness span {
+  display: block;
+  padding: 7px;
+}
+.wiring details {
+  margin-top: 12px;
 }
